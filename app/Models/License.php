@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -54,9 +55,16 @@ class License extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** Sudah ada pemiliknya: pembeli (lewat pesanan) atau pembuat produk. */
     public function isAssigned(): bool
     {
-        return $this->order_id !== null;
+        return $this->order_id !== null || $this->user_id !== null;
+    }
+
+    /** Stok kunci yang belum ada pemiliknya. */
+    public function scopeAvailable(Builder $query): void
+    {
+        $query->whereNull('order_id')->whereNull('user_id');
     }
 
     public function devices(): HasMany

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Helpers\ImageResizer;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Services\OrderPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 
@@ -100,7 +101,7 @@ class MemberProductController extends Controller
         return view('dashboard.member-products-edit', compact('product'));
     }
 
-    public function update(Request $request, Product $product)
+    public function update(Request $request, Product $product, OrderPaymentService $paymentService)
     {
         $user = auth()->user();
 
@@ -145,6 +146,7 @@ class MemberProductController extends Controller
         }
 
         $product->update($data);
+        $paymentService->assignLicenseToCreator($product);
 
         return redirect()->route('dashboard.member-products')->with('success', 'Produk berhasil diperbarui.');
     }

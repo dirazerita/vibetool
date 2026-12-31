@@ -5,7 +5,7 @@
 <div class="dk-head">
     <div>
         <h1>Manajemen Lisensi</h1>
-        <p>Produk bertipe Software / Tool beserta kunci lisensinya.</p>
+        <p>Produk bertipe Software / Tool beserta kunci lisensinya. Kunci dibuat otomatis setiap ada pesanan lunas.</p>
     </div>
 </div>
 
@@ -29,18 +29,17 @@
             </thead>
             <tbody>
                 @foreach($products as $product)
-                @php $waiting = $product->paid_orders - $product->assigned_licenses; @endphp
                 <tr>
                     <td class="dk-lead">
                         <div class="dk-cell"><a href="{{ route('admin.licenses.show', $product) }}">{{ $product->title }}</a><small>Rp {{ number_format($product->price, 0, ',', '.') }}</small></div>
                     </td>
                     <td class="text-right">{{ number_format($product->total_licenses, 0, ',', '.') }}</td>
-                    <td class="text-right">{{ number_format($product->assigned_licenses, 0, ',', '.') }}</td>
-                    <td class="text-right"><strong class="{{ $product->available_licenses > 0 ? 'dk-pos' : 'dk-neg' }}">{{ number_format($product->available_licenses, 0, ',', '.') }}</strong></td>
+                    <td class="text-right">{{ number_format($product->total_licenses - $product->available_licenses, 0, ',', '.') }}</td>
+                    <td class="text-right">{{ number_format($product->available_licenses, 0, ',', '.') }}</td>
                     <td class="text-right">
                         <div class="dk-cell dk-cell--end">
                             <span>{{ number_format($product->paid_orders, 0, ',', '.') }}</span>
-                            @if($waiting > 0)<span class="dk-badge dk-badge--amber">{{ $waiting }} belum dapat</span>@endif
+                            @if($product->waiting_orders > 0)<span class="dk-badge dk-badge--amber">{{ $product->waiting_orders }} belum dapat</span>@endif
                         </div>
                     </td>
                     <td><a href="{{ route('admin.licenses.show', $product) }}" class="dk-act">Kelola</a></td>

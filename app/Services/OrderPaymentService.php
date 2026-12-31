@@ -66,8 +66,8 @@ class OrderPaymentService
                 $commission->delete();
             }
 
-            // 2. Hapus lisensi (jika ada)
-            License::where('order_id', $order->id)->delete();
+            // 2. Hapus lisensi (jika ada). Dihapus lewat model supaya webhook license.revoked terkirim.
+            License::where('order_id', $order->id)->get()->each->delete();
 
             // 3. Ubah order ke pending
             $order->update([
@@ -280,12 +280,13 @@ class OrderPaymentService
     }
 
     /**
-     * Buat lisensi otomatis untuk pembuat produk saat produknya disetujui admin,
-     * agar pembuat bisa langsung test/menggunakan lisensi produknya sendiri.
+     * Buat lisensi otomatis untuk pembuat produk begitu produk software-nya disetujui admin
+     * (atau produk yang sudah disetujui baru diubah ke software), agar pembuat bisa langsung
+     * test/menggunakan lisensi produknya sendiri.
      */
     public function assignLicenseToCreator(Product $product): void
     {
-        if (! $product->isSoftware()) {
+        if (! $product->isSoftware() || ! $product->isApproved()) {
             return;
         }
 
@@ -315,7 +316,7 @@ class OrderPaymentService
         ]);
     }
 
-    private function assignLicense(Order $order): void
+    public function assignLicense(Order $order): void
     {
         $product = $order->product;
 

@@ -7,6 +7,7 @@ use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\WebhookDelivery;
+use App\Services\OrderPaymentService;
 use App\Services\WebhookDispatcher;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request as HttpRequest;
@@ -104,6 +105,27 @@ class LicenseWebhookTest extends TestCase
         $delivery = WebhookDelivery::first();
         $this->assertSame('license.revoked', $delivery->event);
         $this->assertSame('success', $delivery->result);
+    }
+
+    public function test_dispatches_license_revoked_when_payment_is_cancelled(): void
+    {
+        Http::fake([
+            'https://hook.example.com/*' => Http::response('', 204),
+        ]);
+
+        $license = $this->seedAssignedLicense([
+            'webhook_url' => 'https://hook.example.com/in',
+            'webhook_secret' => 'shh',
+        ]);
+
+        WebhookDelivery::truncate(); // ignore the issued event
+
+        // Tombol "Batalkan Lunas" di detail member.
+        app(OrderPaymentService::class)->unmarkAsPaid($license->order);
+
+        $this->assertSame(0, License::count());
+        $this->assertSame(['license.revoked'], WebhookDelivery::pluck('event')->all());
+        $this->assertSame($license->key, WebhookDelivery::first()->payload['license']['key']);
     }
 
     public function test_dispatches_license_renewed_when_expires_extended(): void

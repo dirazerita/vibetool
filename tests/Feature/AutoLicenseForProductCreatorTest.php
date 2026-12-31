@@ -143,4 +143,99 @@ class AutoLicenseForProductCreatorTest extends TestCase
         $response->assertSee($product->title);
         $response->assertSee($license->key);
     }
+
+    public function test_creator_license_is_accepted_by_the_license_api(): void
+    {
+        $creator = $this->makeMember();
+        $product = $this->makeProduct($creator, 'software');
+        $this->actingAs($this->makeAdmin())->post('/admin/products/'.$product->id.'/approve');
+        $license = License::where('product_id', $product->id)->first();
+
+        $this->postJson('/api/license/validate', [
+            'key' => $license->key,
+            'product_slug' => $product->slug,
+            'device_fingerprint' => 'pc-pembuat',
+        ])
+            ->assertOk()
+            ->assertJsonPath('valid', true)
+            ->assertJsonPath('license.user.email', $creator->email);
+    }
+
+    public function test_other_keys_without_an_order_are_still_rejected_by_the_license_api(): void
+    {
+        $product = $this->makeProduct($this->makeMember(), 'software');
+        License::create(['product_id' => $product->id, 'key' => 'STOK-0001']);
+        License::create(['product_id' => $product->id, 'key' => 'LAIN-0001', 'user_id' => $this->makeMember()->id, 'assigned_at' => now()]);
+
+        foreach (['STOK-0001', 'LAIN-0001'] as $key) {
+            $this->postJson('/api/license/validate', ['key' => $key, 'product_slug' => $product->slug])
+                ->assertStatus(404)
+                ->assertJsonPath('error', 'license_not_found');
+        }
+    }
+
+    public function test_changing_an_approved_product_to_software_gives_the_creator_one_license(): void
+    {
+        $creator = $this->makeMember();
+        $product = $this->makeProduct($creator, 'digital');
+        $this->actingAs($this->makeAdmin())->post('/admin/products/'.$product->id.'/approve');
+        $this->assertSame(0, License::where('product_id', $product->id)->count());
+
+        $form = ['title' => $product->title, 'price' => 100000, 'product_type' => 'software', 'license_duration' => 'lifetime'];
+        foreach ([1, 2] as $save) {
+            $this->actingAs($creator)
+                ->put('/dashboard/member-products/'.$product->id, $form)
+                ->assertSessionHasNoErrors()
+                ->assertRedirect();
+        }
+
+        $this->assertSame([$creator->id], License::where('product_id', $product->id)->pluck('user_id')->all());
+    }
+
+    public function test_admin_saving_an_approved_product_also_gives_the_creator_a_license(): void
+    {
+        $creator = $this->makeMember();
+        $product = $this->makeProduct($creator, 'software');
+        $product->update(['approval_status' => 'approved']);
+
+        $this->actingAs($this->makeAdmin())
+            ->put('/admin/products/'.$product->id, [
+                'title' => $product->title, 'price' => 100000, 'product_type' => 'software', 'license_duration' => 'lifetime', 'max_devices' => 1,
+                'commission_percent' => 30, 'commission_percent_non_owner' => 15, 'upline_percent' => 10, 'upline_percent_non_owner' => 5, 'is_active' => 1,
+            ])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertSame(1, License::where('product_id', $product->id)->where('user_id', $creator->id)->count());
+    }
+
+    public function test_product_waiting_for_approval_does_not_give_a_license_yet(): void
+    {
+        $creator = $this->makeMember();
+        $product = $this->makeProduct($creator, 'software');
+
+        $this->actingAs($creator)
+            ->put('/dashboard/member-products/'.$product->id, ['title' => $product->title, 'price' => 100000, 'product_type' => 'software', 'license_duration' => 'lifetime'])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame(0, License::where('product_id', $product->id)->count());
+    }
+
+    public function test_admin_license_page_shows_the_creator_license_as_given(): void
+    {
+        $admin = $this->makeAdmin();
+        $creator = $this->makeMember();
+        $product = $this->makeProduct($creator, 'software');
+        $this->actingAs($admin)->post('/admin/products/'.$product->id.'/approve');
+
+        $this->actingAs($admin)->get('/admin/licenses/'.$product->id)
+            ->assertOk()
+            ->assertViewHas('availableCount', 0)
+            ->assertSee($creator->name)
+            ->assertSee('Terpakai')
+            ->assertSee('Masa berlaku');
+
+        $row = $this->actingAs($admin)->get('/admin/licenses')->assertOk()->viewData('products')->first();
+        $this->assertSame([1, 0, 0], [(int) $row->total_licenses, (int) $row->available_licenses, (int) $row->waiting_orders]);
+    }
 }

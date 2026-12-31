@@ -27,7 +27,12 @@ class LicenseValidationController extends Controller
 
         $query = License::with(['product:id,title,slug,product_type,max_devices', 'user:id,name,email'])
             ->where('key', $request->input('key'))
-            ->whereNotNull('order_id');
+            ->where(function ($q) {
+                // Kunci stok (tanpa pesanan) belum milik siapa pun. Kunci pembuat produk juga tanpa
+                // pesanan, tetapi sah: dipakai untuk menguji software-nya sendiri.
+                $q->whereNotNull('order_id')
+                    ->orWhereHas('product', fn ($p) => $p->whereColumn('products.created_by', 'licenses.user_id'));
+            });
 
         if (! empty($slugs)) {
             $query->whereHas('product', function ($q) use ($slugs) {

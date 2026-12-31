@@ -8,10 +8,8 @@ use App\Models\LicenseDevice;
 use App\Models\Order;
 use App\Models\Product;
 use App\Services\OrderPaymentService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class LicenseController extends Controller
 {
@@ -20,14 +18,14 @@ class LicenseController extends Controller
         $products = Product::where('product_type', 'software')
             ->withCount([
                 'licenses as total_licenses',
-                'licenses as assigned_licenses' => function ($q) {
-                    $q->whereNotNull('order_id');
-                },
                 'licenses as available_licenses' => function ($q) {
-                    $q->whereNull('order_id');
+                    $q->available();
                 },
                 'orders as paid_orders' => function ($q) {
                     $q->where('status', 'paid');
+                },
+                'orders as waiting_orders' => function ($q) {
+                    $q->where('status', 'paid')->whereDoesntHave('license');
                 },
             ])
             ->orderBy('title')
@@ -57,7 +55,7 @@ class LicenseController extends Controller
             ->orderBy('created_at')
             ->get();
 
-        $availableCount = $product->licenses()->whereNull('order_id')->count();
+        $availableCount = $product->licenses()->available()->count();
 
         return view('admin.licenses.show', compact('product', 'licenses', 'pendingOrders', 'availableCount'));
     }
@@ -178,39 +176,8 @@ class LicenseController extends Controller
             return back()->withErrors(['order' => 'Produk bukan software.']);
         }
 
-        $key = $this->generateUniqueLicenseKey($product->id);
-        $expiresAt = $this->calculateExpiresAt($product->license_duration ?? 'lifetime');
-
-        License::create([
-            'product_id' => $product->id,
-            'key' => $key,
-            'order_id' => $order->id,
-            'user_id' => $order->user_id,
-            'assigned_at' => now(),
-            'expires_at' => $expiresAt,
-        ]);
+        $service->assignLicense($order);
 
         return back()->with('success', 'Lisensi berhasil di-generate dan dialokasikan ke order #'.$order->id.'.');
-    }
-
-    private function calculateExpiresAt(string $duration): ?Carbon
-    {
-        return match ($duration) {
-            '1_month' => now()->addMonth(),
-            '6_months' => now()->addMonths(6),
-            '1_year' => now()->addYear(),
-            default => null,
-        };
-    }
-
-    private function generateUniqueLicenseKey(int $productId): string
-    {
-        do {
-            $key = strtoupper(
-                Str::random(4).'-'.Str::random(4).'-'.Str::random(4).'-'.Str::random(4)
-            );
-        } while (License::where('product_id', $productId)->where('key', $key)->exists());
-
-        return $key;
     }
 }

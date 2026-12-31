@@ -158,7 +158,7 @@ class ProductController extends Controller
         return view('admin.products.edit', compact('product'));
     }
 
-    public function update(Request $request, Product $product)
+    public function update(Request $request, Product $product, OrderPaymentService $paymentService)
     {
         $isFree = $request->input('product_type') === 'free';
         if ($isFree) {
@@ -230,6 +230,7 @@ class ProductController extends Controller
         }
 
         $product->update($data);
+        $paymentService->assignLicenseToCreator($product);
 
         if ($isFree) {
             $product->packages()->delete();
