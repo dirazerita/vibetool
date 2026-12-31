@@ -1,5 +1,5 @@
 @extends('layouts.public')
-@section('title', 'Dokumen Integrasi Lisensi - VibeTool.Id')
+@section('title', 'Dokumen Teknis Lisensi - VibeTool.Id')
 
 @section('content')
 <div class="vt-wrap">
