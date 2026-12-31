@@ -633,15 +633,20 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .vt-prose li { margin: 0.35em 0; }
 .vt-prose a { color: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 .vt-prose blockquote { margin: 1.2em 0; padding: 14px 18px; border-radius: 14px; background: color-mix(in srgb, currentColor 8%, transparent); }
+.vt-prose blockquote > :first-child { margin-top: 0; }
+.vt-prose blockquote > :last-child { margin-bottom: 0; }
 .vt-prose hr { margin: 1.8rem 0; border: 0; border-top: 1px solid currentColor; opacity: 0.16; }
 .vt-prose img { height: auto; margin: 1.1rem 0; border-radius: 14px; }
 .vt-prose code { padding: 0.15em 0.4em; border-radius: 6px; background: color-mix(in srgb, currentColor 10%, transparent); font-family: var(--vt-mono); font-size: 0.875em; }
-.vt-prose pre { margin: 1.1em 0; padding: 16px; overflow-x: auto; border-radius: 14px; background: var(--vt-dark); color: var(--vt-on-dark); }
-.vt-prose pre code { padding: 0; background: transparent; }
+.vt-prose pre { margin: 1.1em 0; padding: 16px; overflow-x: auto; border-radius: 14px; background: var(--vt-dark); color: var(--vt-on-dark); font-size: 14px; line-height: 1.6; }
+.vt-prose pre code { padding: 0; background: transparent; font-size: inherit; }
 .vt-prose table { display: block; width: 100%; margin: 1.1em 0; overflow-x: auto; border-collapse: collapse; }
 .vt-prose th,
-.vt-prose td { padding: 0.55rem 0.8rem; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); text-align: left; }
+.vt-prose td { padding: 0.55rem 0.8rem; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); text-align: left; overflow-wrap: break-word; }
 .vt-prose th { font-weight: 700; }
+.vt-doc { padding: 48px clamp(20px, 6vw, 80px); }
+.vt-doc .vt-prose { max-width: 860px; margin: 0 auto; }
+.vt-doc [id] { scroll-margin-top: 100px; }
 
 .vt-custom { background: #0b1120; color: #e2e8f0; }
 
@@ -1132,6 +1137,31 @@ a.dk-option { justify-content: space-between; text-decoration: none; }
 /* Langkah bernomor, kotak kode, daftar API key */
 .dk-howto { display: grid; gap: 8px; margin: 0; padding: 16px 18px 16px 38px; border-radius: var(--vt-r-in); background: var(--vt-inset); font-size: 14px; line-height: 1.6; list-style: decimal; overflow-wrap: anywhere; }
 .dk-howto code { font-family: var(--vt-mono); font-size: 13px; }
+ul.dk-howto { list-style: disc; }
+.dk-text + .dk-howto { margin-top: 14px; }
+.dk-howto a,
+.dk-notes a { font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* Panduan: alur singkat, langkah berangka, lalu catatan */
+.dk-flow { display: grid; margin: 0 0 var(--vt-gap); padding: 24px 20px; border-radius: var(--vt-r-tile); list-style: none; }
+.dk-flow li { position: relative; display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 16px; padding-bottom: 22px; }
+.dk-flow li:last-child { padding-bottom: 0; }
+.dk-flow li:not(:last-child)::before { content: ''; position: absolute; top: 48px; bottom: 6px; left: 21px; width: 1px; background: rgba(255, 255, 255, 0.28); }
+.dk-flow strong { display: block; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.dk-flow p { margin: 3px 0 0; font-size: 14px; line-height: 1.5; color: #dddce8; }
+@media (min-width: 768px) {
+    .dk-flow { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 24px; padding: 28px; }
+    .dk-flow li { display: block; padding: 0; }
+    .dk-flow li:not(:last-child)::before { top: 21px; right: -12px; bottom: auto; left: 54px; width: auto; height: 1px; }
+    .dk-flow li > div { margin-top: 14px; }
+}
+.dk-step { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 12px 16px; align-items: center; }
+.dk-step > div { grid-column: 1 / -1; }
+@media (min-width: 768px) { .dk-step > div { grid-column: 2; } }
+.dk-notes { display: grid; gap: 16px; margin: 14px 0 0; }
+.dk-notes dt { font-size: 15px; font-weight: 700; line-height: 1.4; }
+.dk-notes dd { margin: 3px 0 0; font-size: 14px; line-height: 1.55; color: var(--vt-ink-2); }
+.dk-alert .dk-notes dd { color: inherit; }
 .dk-pre { margin: 0; padding: 18px 20px; overflow-x: auto; border-radius: var(--vt-r-in); background: var(--vt-dark); color: var(--vt-on-dark); font-family: var(--vt-mono); font-size: 13.5px; line-height: 1.65; }
 .dk-keys { display: grid; gap: 8px; }
 

@@ -32,6 +32,7 @@
             ['Page Builder', 'puzzle', route('dashboard.page-builder.index'), $is('dashboard.page-builder.*')],
             ['Template Promo Saya', 'file', route('dashboard.promo-templates.index'), $is('dashboard.promo-templates*')],
             ['Landing Page', 'layout', route('dashboard.member-products'), $is('dashboard.products.*')],
+            ['Panduan Lisensi', 'book', route('dashboard.license-guide'), $is('dashboard.license-guide')],
         ];
     }
     $groups['Akun'] = array_values(array_filter([

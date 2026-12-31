@@ -9,7 +9,10 @@
         <a href="{{ route('admin.licenses') }}" class="dk-back"><x-icon name="back"/>Manajemen Lisensi</a>
         <h1>Lisensi: {{ $product->title }}</h1>
     </div>
-    <a href="{{ route('admin.products.edit', $product) }}" class="dk-btn dk-btn-outline">Edit produk</a>
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ route('admin.licenses.guide', ['produk' => $product->slug]) }}" class="dk-btn dk-btn-outline"><x-icon name="book"/>Panduan lisensi</a>
+        <a href="{{ route('admin.products.edit', $product) }}" class="dk-btn dk-btn-outline">Edit produk</a>
+    </div>
 </div>
 
 @if($errors->any())
@@ -17,14 +20,15 @@
 @endif
 
 <div class="dk-grid-3 mb-4">
-    <div class="dk-stat-card dk-stat-card--lime"><p class="dk-stat-label">Tersedia</p><p class="dk-stat-value">{{ number_format($availableCount, 0, ',', '.') }}</p></div>
-    <div class="dk-stat-card"><p class="dk-stat-label">Total Lisensi</p><p class="dk-stat-value">{{ number_format($licenses->total(), 0, ',', '.') }}</p></div>
+    <div class="dk-stat-card dk-stat-card--lime"><p class="dk-stat-label">Total Lisensi</p><p class="dk-stat-value">{{ number_format($licenses->total(), 0, ',', '.') }}</p></div>
     <div class="dk-stat-card"><p class="dk-stat-label">Order Belum Dapat Lisensi</p><p class="dk-stat-value">{{ number_format($pendingOrders->count(), 0, ',', '.') }}</p></div>
+    <div class="dk-stat-card"><p class="dk-stat-label">Tersedia</p><p class="dk-stat-value">{{ number_format($availableCount, 0, ',', '.') }}</p></div>
 </div>
 
 <div class="dk-split mb-4">
     <section class="dk-card dk-pad">
-        <h2 class="dk-tile-title mb-4">Tambah Lisensi</h2>
+        <h2 class="dk-tile-title">Tambah Lisensi <span class="dk-optional">(opsional)</span></h2>
+        <p class="dk-hint mb-5">Pembeli sudah otomatis mendapat kunci buatan VibeTool. Kunci yang ditempel di sini hanya tersimpan sebagai stok dan belum dibagikan ke pembeli.</p>
         <form method="POST" action="{{ route('admin.licenses.store', $product) }}">
             @csrf
             <div class="dk-field">

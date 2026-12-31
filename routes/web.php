@@ -47,6 +47,7 @@ use App\Http\Controllers\Dashboard\WithdrawalController as DashboardWithdrawalCo
 use App\Http\Controllers\DownloadController;
 use App\Http\Controllers\FreeProductController;
 use App\Http\Controllers\HomeController;
+use App\Http\Controllers\LicenseGuideController;
 use App\Http\Controllers\PendingController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\WebhookController;
@@ -55,6 +56,9 @@ use Illuminate\Support\Facades\Route;
 // Public routes
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/p/{slug}', [HomeController::class, 'show'])->name('product.show');
+
+// Dokumen teknis lisensi untuk developer (isi: docs/SOFTWARE_INTEGRATION.md)
+Route::get('/docs/lisensi', [LicenseGuideController::class, 'docs'])->name('docs.license');
 
 // Halaman pending aktivasi member (publik & untuk user yang sudah login tapi belum aktif).
 Route::get('/pending', [PendingController::class, 'show'])->name('pending');
@@ -137,6 +141,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/member-products/{product}/edit', [MemberProductController::class, 'edit'])->name('.member-products.edit');
         Route::put('/member-products/{product}', [MemberProductController::class, 'update'])->name('.member-products.update');
         Route::delete('/member-products/{product}', [MemberProductController::class, 'destroy'])->name('.member-products.destroy');
+        Route::get('/license-guide', [LicenseGuideController::class, 'member'])->name('.license-guide');
 
         // Page Builder per produk — mirror admin, dengan ownership check.
         Route::get('/page-builder', [DashboardPageBuilderController::class, 'index'])->name('.page-builder.index');
@@ -246,6 +251,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/creator-shares', [CreatorShareController::class, 'index'])->name('creator-shares.index');
         Route::put('/creator-shares/{product}', [CreatorShareController::class, 'update'])->name('creator-shares.update');
         Route::get('/licenses', [AdminLicenseController::class, 'index'])->name('licenses');
+        Route::get('/licenses/guide', [LicenseGuideController::class, 'admin'])->name('licenses.guide');
         Route::get('/licenses/{product}', [AdminLicenseController::class, 'show'])->name('licenses.show');
         Route::post('/licenses/{product}', [AdminLicenseController::class, 'store'])->name('licenses.store');
         Route::delete('/licenses/{license}', [AdminLicenseController::class, 'destroy'])->name('licenses.destroy');

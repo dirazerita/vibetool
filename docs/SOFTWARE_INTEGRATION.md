@@ -1,132 +1,120 @@
-# Panduan Integrasi Lisensi — Vibetool (PRODIG)
+# Dokumen Teknis Lisensi VibeTool
 
-Dokumen ini ditujukan untuk **developer / AI** yang membangun software atau aplikasi yang dijual / dibagikan lewat marketplace **Vibetool** (https://vibetool.id). Setelah baca dokumen ini, integrator **tidak perlu** membuka source code website — semua yang dibutuhkan ada di sini.
+Untuk developer, atau AI, yang membuat software yang dijual di [vibetool.id](https://vibetool.id). Isinya cara software memeriksa lisensi pembeli lewat API. Anda tidak perlu membuka kode sumber situsnya.
 
-> **Bahasa request/response selalu JSON.** Semua endpoint ada di `https://vibetool.id/api/*` dan **tidak butuh API key** (publik, di-rate-limit di sisi server).
+Langkah di dashboard (memilih tipe produk, menguji, melayani pembeli) ada di Panduan Lisensi, [untuk member penjual](https://vibetool.id/dashboard/license-guide) dan [untuk admin](https://vibetool.id/admin/licenses/guide). Kalau software Anda dibuat dengan AI, salin saja instruksi yang ada di sana.
+
+> Semua permintaan dan jawaban memakai JSON. API-nya publik dan tidak butuh API key.
+
+**Isi dokumen**
+
+- [1. Konsep singkat](#1-konsep-singkat)
+- [2. Daftar endpoint](#2-daftar-endpoint)
+- [3. Mode A: software berbayar](#3-mode-a-software-berbayar)
+- [4. Mode B: software gratis](#4-mode-b-software-gratis)
+- [5. Tombol Hubungi Admin](#5-tombol-hubungi-admin)
+- [6. Contoh kode](#6-contoh-kode)
+- [7. Daftar periksa](#7-daftar-periksa)
+- [8. Tanya jawab](#8-tanya-jawab)
+- [9. Untuk AI yang memasang lisensi](#9-untuk-ai-yang-memasang-lisensi)
 
 ---
 
 ## 1. Konsep singkat
 
-Vibetool menjual dua macam produk software:
-
-| Tipe | `product_type` | Cara user dapat akses | Cara software memvalidasi user |
-|---|---|---|---|
-| **Software Berbayar** | `software` | User bayar di Vibetool → dapat **kode lisensi unik** lewat email + dashboard | Software minta user input **license key**, lalu cek ke endpoint `/api/license/validate` |
-| **Software Gratis** | `free` | User klaim gratis di Vibetool (perlu akun aktif) | Software pakai **email + password akun Vibetool** user, lalu cek ke endpoint `/api/auth/validate-member` |
-
-**Pilih cara integrasi sesuai tipe produk:**
-- Software bayar → **Mode A (License Key)** — Section 3.
-- Software gratis → **Mode B (Login Akun Vibetool)** — Section 4.
+| Tipe produk | Cara pembeli mendapat akses | Cara software memeriksa |
+|---|---|---|
+| Software berbayar (`software`) | Setelah pesanannya lunas, kunci lisensi muncul di menu [Lisensi Saya](https://vibetool.id/dashboard/licenses). Kunci tidak dikirim lewat email. | Meminta kunci lisensi, lalu memeriksanya ke `/api/license/validate`. Ini Mode A. |
+| Software gratis (`free`) | Klaim produknya dengan akun VibeTool yang sudah aktif. | Meminta email dan password akun VibeTool, lalu memeriksanya ke `/api/auth/validate-member`. Ini Mode B. |
 
 ---
 
-## 2. Daftar endpoint (ringkas)
+## 2. Daftar endpoint
 
-Base URL produksi: `https://vibetool.id/api`
+Base URL: `https://vibetool.id/api`
 
-| Endpoint | Method | Tujuan | Mode |
-|---|---|---|---|
-| `/license/validate` | `POST` | Validasi kode lisensi software bayar | A |
-| `/auth/validate-member` | `POST` | Validasi email+password member untuk software gratis | B |
-| `/auth/register` | `POST` | (Opsional) Daftarkan member baru dari dalam software | B |
-| `/setting/whatsapp-admin` | `GET` | Ambil nomor WA admin untuk tombol "Hubungi Admin" | A / B |
+| Endpoint | Method | Kegunaan | Mode | Batas per IP |
+|---|---|---|---|---|
+| `/license/validate` | `POST` | Memeriksa kunci lisensi | A | Lihat 3.5 |
+| `/auth/validate-member` | `POST` | Memeriksa email dan password member | B | 30 per menit |
+| `/auth/register` | `POST` | Mendaftarkan member baru dari dalam software (opsional) | B | 10 per menit |
+| `/setting/whatsapp-admin` | `GET` | Mengambil nomor WhatsApp admin | A dan B | 60 per menit |
 
-Semua endpoint di-rate-limit per IP (lihat detail per endpoint).
+Permintaan yang melewati batas dijawab HTTP 429. Anggap itu gangguan sementara, bukan penolakan lisensi.
 
-**Outbound webhook** (Vibetool → software builder): selain endpoint di atas, software builder bisa konfigurasi **webhook URL** di admin produk untuk menerima notifikasi `license.issued`, `license.revoked`, `license.renewed`. Lihat [section 3.7](#37-webhook-events-opsional-untuk-server-software-builder).
+VibeTool juga bisa mengirim webhook ke server Anda saat lisensi terbit, dicabut, atau diperpanjang. Lihat [bagian 3.7](#37-webhook).
 
 ---
 
-## 3. Mode A — Software Berbayar (License Key)
+## 3. Mode A: software berbayar
 
-### 3.1 Flow di software
+### 3.1 Alur
 
-```
-[User pasang software]
-        │
-        ▼
-[Software minta input kode lisensi]
-        │ user paste key dari email / dashboard Vibetool
-        ▼
-[Software POST ke /api/license/validate]
-        │
-        ▼
-   ┌────────┴────────┐
-   │ valid: true     │ → simpan key lokal (file/registry) → buka aplikasi
-   │ valid: false    │ → tampilkan pesan error + tombol "Hubungi Admin" (Section 5)
-   └─────────────────┘
-```
+1. Saat software dibuka pertama kali, tampilkan isian kunci lisensi.
+2. Pembeli menempel kunci dari menu Lisensi Saya.
+3. Software mengirim kunci itu ke `/api/license/validate`.
+4. Kalau `valid` bernilai `true`, simpan kunci dan waktu pemeriksaannya di folder data pengguna, lalu buka software.
+5. Kalau `valid` bernilai `false`, tampilkan `message` dari jawaban API apa adanya. Isinya sudah berbahasa Indonesia.
 
-**Best practice software builder:**
-- Simpan license key di file/registry lokal setelah validasi pertama berhasil.
-- Re-validate ke server **maksimal sekali per startup** (atau per hari) — jangan tiap menit, kena rate-limit & boros bandwidth user.
-- Kalau offline, izinkan jalan dengan key cache; tampilkan warning kalau cache > 7 hari.
-- Saat menampilkan error, **tampilkan `message` apa adanya** dari response — sudah dalam bahasa Indonesia yang user-friendly.
+Setelah aktif:
 
-### 3.2 Endpoint detail
+- Periksa ulang satu kali setiap software dibuka, tidak lebih sering.
+- Kalau pemeriksaan ulang ditolak, tutup software dan tampilkan isian kunci lagi. Kuncinya tetap disimpan dan diperiksa lagi saat software dibuka berikutnya, karena bisa berlaku lagi setelah perangkat direset atau lisensinya diperpanjang. Hapus waktu pemeriksaan terakhirnya supaya software tidak bisa dibuka tanpa internet.
+- Kalau internet mati, server tidak menjawab dalam 10 detik, atau jawabannya bukan salah satu di 3.3 dan 3.4, biarkan software terbuka selama pemeriksaan terakhir yang berhasil belum lewat 7 hari dan `expires_at` belum lewat.
 
-**`POST /api/license/validate`**
+### 3.2 Permintaan
 
-Headers wajib:
+`POST https://vibetool.id/api/license/validate`
+
+Header wajib:
+
 ```
 Content-Type: application/json
 Accept: application/json
 ```
 
-Body (JSON):
+Tanpa header `Accept`, isian yang salah dijawab dengan pengalihan halaman (HTTP 302), bukan JSON.
+
+Body:
+
 ```json
 {
   "key": "ABCD-1234-EFGH-5678",
   "product_slug": "telegram-blaster-pro",
-  "device_fingerprint": "a1b2c3d4...",
+  "device_fingerprint": "9f86d081884c7d65...",
   "device_label": "Laptop Budi"
 }
 ```
 
-| Field | Wajib | Tipe | Keterangan |
+| Isian | Wajib | Tipe | Keterangan |
 |---|---|---|---|
-| `key` | ya | string | Kode lisensi yang di-paste user. |
-| `product_slug` | tidak (tapi **disarankan**) | string **atau** array | Slug produk dari Vibetool. Jika diisi, server pastikan lisensi memang untuk salah satu produk yang dicantumkan (cegah user pakai key produk lain). Lihat 3.2.1 untuk multi-produk. |
-| `device_fingerprint` | tidak (tapi **disarankan**) | string max 128 | Hash identitas device. Lihat Section 3.6 untuk cara generate. Kalau dikirim, server akan track device dan menolak kalau jumlah device melebihi `max_devices` produk. |
-| `device_label` | tidak | string max 64 | Label human-friendly device (mis. `"Laptop Budi - Windows 11"`) supaya admin gampang identifikasi waktu reset. |
+| `key` | ya | string | Kunci lisensi yang diketik pembeli. |
+| `product_slug` | disarankan | string atau array | Slug produk Anda. Tanpa isian ini, kunci produk VibeTool lain ikut membuka software Anda. |
+| `device_fingerprint` | disarankan | string, paling banyak 128 karakter | ID perangkat, lihat 3.6. Tanpa isian ini, batas perangkat tidak berlaku. |
+| `device_label` | tidak | string, paling banyak 64 karakter | Nama perangkat yang tampil ke pembeli dan admin. |
 
-**Slug produk** = bagian terakhir URL landing page produk di Vibetool, misal: `https://vibetool.id/p/telegram-blaster-pro` → slug = `telegram-blaster-pro`. **Hardcode** slug ini di software Anda.
+Slug adalah bagian terakhir alamat halaman produk. Contohnya, slug dari `https://vibetool.id/p/telegram-blaster-pro` adalah `telegram-blaster-pro`. Tulis slug ini langsung di kode software.
 
-### 3.2.1 Multi-produk per software (opsional)
+> Jangan mengganti judul produk setelah software beredar. Slug dibuat dari judul, jadi ikut berubah, dan software yang memakai slug lama akan menolak semua kunci.
 
-Kalau satu software bisa di-unlock oleh beberapa produk berbeda (mis. paket Basic / Pro / Suite, atau seri produk yang share kode software yang sama), kirim `product_slug` sebagai **array** alih-alih string tunggal:
+#### 3.2.1 Satu software untuk beberapa produk (opsional)
+
+Kalau satu software bisa dibuka oleh beberapa produk, misalnya paket Basic dan Pro, kirim `product_slug` sebagai array:
 
 ```json
 {
   "key": "ABCD-1234-EFGH-5678",
-  "product_slug": ["tools-basic", "tools-pro", "tools-suite"]
+  "product_slug": ["tools-basic", "tools-pro"]
 }
 ```
 
-Server akan validasi kalau lisensi cocok dengan **salah satu** slug di array (OR matching). Response sukses tetap sama, dengan tambahan `license.matched_slug` di response root supaya software tahu user beli paket yang mana:
+Kunci diterima kalau cocok dengan salah satu slug. Isian `license.matched_slug` di jawabannya memberi tahu produk mana yang dibeli, jadi software bisa membuka fitur sesuai paketnya.
 
-```json
-{
-  "valid": true,
-  "license": {
-    "matched_slug": "tools-pro",
-    "product": { "slug": "tools-pro", "title": "Tools Pro", ... },
-    ...
-  }
-}
-```
+Cara ini juga berguna kalau slug produk terlanjur berganti: kirim slug lama dan slug baru sekaligus.
 
-Backward compat: `product_slug` sebagai string tunggal (cara lama) tetap berfungsi tanpa perubahan, dan response selalu menyertakan `license.matched_slug` (sama dengan `license.product.slug`).
+Untuk permintaan `form-urlencoded` yang sulit mengirim array, kirim array JSON sebagai teks: `product_slug=["tools-basic","tools-pro"]`.
 
-**Pakai array kalau** Anda mau:
-- Software "Tools Suite" yang menerima lisensi `tools-basic` (fitur terbatas) ATAU `tools-pro` (fitur full) — software cek `license.matched_slug` untuk gating feature.
-- Migrasi produk: produk lama `legacy-foo` rename jadi `foo` — software accept keduanya selama transisi.
-- Series produk: `course-v1`, `course-v2`, `course-v3` di-validasi oleh 1 reader app.
-
-Untuk request `form-urlencoded` yang sulit kirim array (mis. PHP cURL tanpa array bracket), Anda bisa kirim **JSON-encoded array sebagai string**: `product_slug=["tools-basic","tools-pro"]` — server akan auto-detect dan parse.
-
-### 3.3 Response sukses (HTTP 200)
+### 3.3 Jawaban berhasil (HTTP 200)
 
 ```json
 {
@@ -151,7 +139,7 @@ Untuk request `form-urlencoded` yang sulit kirim array (mis. PHP cURL tanpa arra
     "is_lifetime": false
   },
   "device": {
-    "fingerprint": "a1b2c3d4...",
+    "fingerprint": "9f86d081884c7d65...",
     "label": "Laptop Budi",
     "first_seen_at": "2026-05-30T07:34:00+00:00",
     "last_seen_at": "2026-05-31T08:12:00+00:00"
@@ -160,27 +148,28 @@ Untuk request `form-urlencoded` yang sulit kirim array (mis. PHP cURL tanpa arra
 }
 ```
 
-| Field penting | Cara pakai |
+| Isian | Kegunaan |
 |---|---|
-| `license.user.name` / `email` | Tampilkan di pojok kanan atas software ("Halo, Budi"). |
-| `license.expires_at` | Tampilkan tanggal kedaluwarsa di About / Settings software. `null` artinya lifetime. |
-| `license.is_lifetime` | `true` = lifetime, jangan tampilkan expiry. |
-| `license.product.max_devices` / `max_devices` | Jumlah maksimum device yang boleh dipakai 1 lisensi. Tampilkan di About kalau perlu. |
-| `license.matched_slug` | Slug produk yang cocok dengan lisensi. Sama dengan `license.product.slug`. Useful kalau Anda kirim `product_slug` array di request (lihat 3.2.1) untuk tahu paket mana yang user beli. |
-| `device.*` | Info device yang baru di-register/touch (hanya ada kalau `device_fingerprint` dikirim). |
+| `license.user.name` | Nama pemilik. Tampilkan di halaman Tentang atau Pengaturan. |
+| `license.expires_at` | Tanggal berakhir. `null` berarti selamanya. |
+| `license.is_lifetime` | `true` kalau lisensinya berlaku selamanya. |
+| `license.matched_slug` | Slug produk milik kunci ini. |
+| `device` | Perangkat yang baru dicatat atau dikenali. |
+| `max_devices` | Jumlah perangkat yang boleh memakai satu kunci. |
 
-> Kalau `device_fingerprint` **tidak** dikirim di request, response sukses **tidak** akan punya field `device` / `max_devices`. Existing software lama tanpa device tracking tetap kompatibel.
+`device` dan `max_devices` di tingkat teratas hanya ada kalau `device_fingerprint` dikirim.
 
-### 3.4 Response gagal
+### 3.4 Jawaban ditolak
 
-| HTTP | `error` | Kapan muncul | Yang harus software lakukan |
+| HTTP | `error` | Artinya | Yang dilakukan software |
 |---|---|---|---|
-| 422 | (validasi Laravel) | `key` kosong | Minta user paste key. |
-| 404 | `license_not_found` | Key salah / belum dialokasikan / bukan untuk produk ini | Tampilkan pesan + minta user copy ulang dari email/dashboard Vibetool. |
-| 403 | `license_expired` | Lisensi sudah lewat tanggal kedaluwarsa | Tampilkan pesan + ajak user perpanjang (link ke landing page produk). |
-| 403 | `device_limit_exceeded` | Lisensi valid tapi sudah dipakai di N device (N >= `max_devices`) dan request datang dari device baru | Tampilkan pesan + tombol **Hubungi Admin** untuk minta reset. Response body berisi list `devices` yang sudah terdaftar supaya user bisa identifikasi. |
+| 422 | tidak ada | Isian kosong atau terlalu panjang. Rinciannya ada di `errors`. | Minta pembeli mengisi kuncinya. |
+| 404 | `license_not_found` | Kunci salah, sudah dicabut, atau milik produk lain. | Minta pembeli menyalin ulang kunci dari Lisensi Saya. |
+| 403 | `license_expired` | Masa berlakunya habis. | Beri tautan ke halaman produk untuk membeli lagi. |
+| 403 | `device_limit_exceeded` | Jumlah perangkatnya sudah penuh. | Beri tautan ke Lisensi Saya. Pembeli klik Reset Perangkat, lalu mengaktifkan lagi. |
 
-Contoh response gagal:
+Contoh `license_not_found`:
+
 ```json
 {
   "valid": false,
@@ -189,169 +178,103 @@ Contoh response gagal:
 }
 ```
 
-Contoh response `device_limit_exceeded`:
+Contoh `device_limit_exceeded`, lengkap dengan perangkat yang sudah terdaftar. Isian `license` sama bentuknya dengan di 3.3 dan dipersingkat di sini:
+
 ```json
 {
   "valid": false,
   "error": "device_limit_exceeded",
-  "message": "Lisensi ini sudah dipakai di 2 device (batas maksimum). Hubungi admin untuk reset device kalau ganti perangkat.",
-  "license": { "... seperti format normal ...": null },
+  "message": "Lisensi ini sudah dipakai di 1 device (batas maksimum). Hubungi admin untuk reset device kalau ganti perangkat.",
+  "license": { "key": "ABCD-1234-EFGH-5678" },
   "devices": [
-    { "fingerprint": "abc...", "label": "PC Kantor", "first_seen_at": "...", "last_seen_at": "..." },
-    { "fingerprint": "xyz...", "label": "Laptop Pribadi", "first_seen_at": "...", "last_seen_at": "..." }
+    {
+      "fingerprint": "2c26b46b68ffc68f...",
+      "label": "PC Kantor",
+      "first_seen_at": "2026-05-30T07:34:00+00:00",
+      "last_seen_at": "2026-05-31T08:12:00+00:00"
+    }
   ],
-  "max_devices": 2
+  "max_devices": 1
 }
 ```
 
-### 3.5 Rate limit
+### 3.5 Batas permintaan
 
-Tidak ada rate-limit eksplisit di endpoint ini, **tetapi** semua endpoint Vibetool di belakang reverse proxy Hostinger yang akan throttle kalau spam (>~60 req/menit/IP). Software cukup validate **1x per startup**.
+Endpoint ini tidak punya batas khusus, tetapi server hosting bisa menahan permintaan yang terlalu sering. Satu kali setiap software dibuka sudah cukup.
 
-### 3.6 Device tracking (opsional, tapi sangat disarankan)
+### 3.6 Batas perangkat
 
-Kalau Anda mau **1 lisensi cuma boleh dipakai di N device** (misal 1 PC, atau 2 PC untuk dual-boot), aktifkan device tracking dengan cara:
+1. Admin mengatur jumlahnya di halaman edit produk, isian **Batas Device per Lisensi**. Bawaannya 1.
+2. Software membuat ID perangkat, lalu mengirimnya sebagai `device_fingerprint` di setiap pemeriksaan.
+3. Perangkat baru dicatat selama jumlahnya belum penuh. Perangkat yang sudah tercatat selalu diterima.
+4. Kalau sudah penuh, perangkat baru ditolak dengan `device_limit_exceeded`.
+5. Pembeli yang ganti perangkat membuka Lisensi Saya, lalu klik **Reset Perangkat**. Admin juga bisa menghapus perangkat di menu Lisensi: klik **Kelola**, lalu angka di kolom Device.
 
-1. **Admin set `max_devices`** di Vibetool (`/admin/products/{id}/edit` → field "Batas Device per Lisensi"). Default = 1.
-2. **Software generate fingerprint** dari hardware/OS info yang stabil di-PC-yang-sama. Lihat contoh di bawah.
-3. **Software kirim `device_fingerprint`** (dan optional `device_label`) di setiap request validate.
-4. **Server tracking otomatis**:
-   - Fingerprint baru + masih ada slot → **register**, return `valid: true` + `device: {...}`.
-   - Fingerprint sudah pernah register → **touch** `last_seen_at` + return `valid: true`.
-   - Fingerprint baru + slot penuh → return `valid: false, error: device_limit_exceeded` + list device yang sudah terdaftar.
-5. **Reset device**: kalau user ganti laptop, admin buka `/admin/licenses/{produk}` → tombol **Reset Device** (hapus semua) atau **Hapus device** (per-device). Setelah reset, user bisa aktivasi ulang di device baru.
+#### 3.6.1 Membuat ID perangkat
 
-#### Cara generate fingerprint yang stabil
+ID harus selalu sama di satu perangkat dan berbeda di perangkat lain. Kirim hash SHA-256 dari sumber berikut, bukan nilai aslinya. Contoh kodenya ada di [bagian 6](#6-contoh-kode).
 
-Fingerprint harus **stabil di device yang sama** tapi **berbeda di device lain**. Contoh hash dari kombinasi atribut hardware/OS:
+| Jenis software | Sumber ID |
+|---|---|
+| Aplikasi Windows | `MachineGuid` di registry `HKLM\SOFTWARE\Microsoft\Cryptography` |
+| Aplikasi macOS | `IOPlatformUUID` dari perintah `ioreg` |
+| Aplikasi Linux | Isi file `/etc/machine-id` |
+| Aplikasi Android | `ANDROID_ID` |
+| Ekstensi browser | ID acak yang dibuat sekali, lalu disimpan |
+| Aplikasi web | ID akun pengguna di aplikasi itu, dikirim dari server |
+| Skrip web yang dipasang pembeli di hosting | Nama domain tempat skripnya dipasang |
 
-**Node.js** (pakai `node:os` + `node:crypto`, no deps):
-```javascript
-const os = require('node:os');
-const crypto = require('node:crypto');
+Yang perlu dihindari:
 
-function getDeviceFingerprint() {
-  // Ambil MAC address pertama yang non-internal (bukan loopback / virtual)
-  const ifaces = os.networkInterfaces();
-  let mac = '';
-  for (const name of Object.keys(ifaces)) {
-    for (const iface of ifaces[name]) {
-      if (!iface.internal && iface.mac && iface.mac !== '00:00:00:00:00:00') {
-        mac = iface.mac;
-        break;
-      }
-    }
-    if (mac) break;
-  }
-  const raw = [mac, os.hostname(), os.platform(), os.arch(), os.userInfo().username].join('|');
-  return crypto.createHash('sha256').update(raw).digest('hex');
-}
+- **Alamat MAC.** Nilainya bisa berubah saat pembeli pindah dari Wi-Fi ke kabel, memakai VPN, atau menyalakan mesin virtual. Perangkat yang sama lalu dihitung sebagai perangkat baru dan ditolak.
+- **ID acak di aplikasi desktop.** ID-nya hilang saat software dipasang ulang.
+- **Mengganti cara membuat ID setelah software beredar.** Perangkat semua pembeli lama akan dihitung sebagai perangkat baru.
 
-function getDeviceLabel() {
-  return `${os.hostname()} - ${os.platform()} ${os.arch()}`;
-}
-```
+### 3.7 Webhook
 
-**Python** (pakai `uuid`, `platform`, `hashlib`, `getpass` — stdlib):
-```python
-import uuid, platform, hashlib, getpass
+Bagian ini opsional, untuk software yang punya server sendiri. VibeTool bisa memberi tahu server Anda setiap kali status lisensi berubah, misalnya supaya akun pembeli di sana ikut dinonaktifkan.
 
-def get_device_fingerprint() -> str:
-    mac = uuid.getnode()  # int representing MAC address
-    raw = '|'.join([
-        format(mac, 'x'),
-        platform.node(),
-        platform.system(),
-        platform.machine(),
-        getpass.getuser(),
-    ])
-    return hashlib.sha256(raw.encode()).hexdigest()
+| Kejadian | Kapan dikirim |
+|---|---|
+| `license.issued` | Pesanan lunas dan kuncinya dibuat, atau admin klik **Generate Lisensi** |
+| `license.revoked` | Admin menghapus kunci atau klik **Batalkan Lunas** |
+| `license.renewed` | Admin memperpanjang masa berlaku |
 
-def get_device_label() -> str:
-    return f"{platform.node()} - {platform.system()} {platform.machine()}"
-```
+Kunci uji milik pembuat produk tidak memicu webhook.
 
-**PHP** (mix dari `php_uname` + MAC via `ifconfig` / `getmac`):
-```php
-function getDeviceFingerprint(): string {
-    // MAC address (best-effort)
-    $mac = '';
-    if (PHP_OS_FAMILY === 'Windows') {
-        @exec('getmac', $out);
-        foreach ($out as $line) {
-            if (preg_match('/([0-9A-F]{2}[-:]){5}[0-9A-F]{2}/i', $line, $m)) { $mac = $m[0]; break; }
-        }
-    } else {
-        @exec('ip link show 2>/dev/null || ifconfig 2>/dev/null', $out);
-        foreach ($out as $line) {
-            if (preg_match('/(?:HWaddr|ether|link\/ether)\s+([0-9a-f:]{17})/i', $line, $m)) { $mac = $m[1]; break; }
-        }
-    }
-    $raw = implode('|', [$mac, php_uname('n'), php_uname('s'), php_uname('m'), get_current_user()]);
-    return hash('sha256', $raw);
-}
+#### 3.7.1 Menyalakan webhook
 
-function getDeviceLabel(): string {
-    return php_uname('n') . ' - ' . php_uname('s') . ' ' . php_uname('m');
-}
-```
+Hanya admin yang bisa mengaturnya:
 
-**Catatan penting:**
-- **Jangan pakai random UUID** — software harus kasih fingerprint **yang sama** tiap startup di PC yang sama, kalau random user akan tertolak setelah restart.
-- **Jangan pakai `crypto.randomUUID()` lalu cache** — kalau user clear cache / re-install software, fingerprint akan beda dan jadi "device baru". Pakai info hardware/OS yang persistent.
-- Pakai SHA-256 hex (panjang 64) atau truncate kalau perlu — max 128 karakter di server.
-- Kalau user pakai VPN atau virtualisasi, MAC bisa berubah — di kasus itu lebih mengandalkan hostname + username untuk stabilitas. Trade-off: kurang unik antar VM.
+1. Login di [vibetool.id/login](https://vibetool.id/login), buka **Produk**, lalu klik **Edit** pada software-nya.
+2. Di bagian **Webhook (opsional)**, isi **Webhook URL**, misalnya `https://software-anda.com/api/vibetool-webhook`. Pakai HTTPS.
+3. Isi **Webhook Secret** dengan teks acak, 32 sampai 128 karakter. Simpan teks yang sama di server Anda.
+4. Klik **Update Produk**.
 
----
+#### 3.7.2 Isi kiriman
 
-## 3.7 Webhook events (opsional, untuk server software builder)
+VibeTool mengirim `POST` berisi JSON dan menunggu jawaban paling lama 10 detik. Header-nya:
 
-Vibetool bisa **push notification otomatis** ke endpoint software builder setiap kali ada perubahan status lisensi. Berguna kalau software Anda punya database sendiri yang harus tetap sinkron — mis. auto-aktivasi user, soft-disable account, dll.
-
-**Event yang didukung:**
-
-| Event | Trigger | Frekuensi |
-|---|---|---|
-| `license.issued` | Lisensi pertama kali di-assign ke user (auto-issue saat order paid, atau admin manual assign) | Sekali per lisensi |
-| `license.revoked` | Lisensi di-hapus oleh admin (mis. refund) | Sekali per lisensi |
-| `license.renewed` | Admin extend `expires_at` lisensi | Setiap renewal |
-
-### 3.7.1 Setup di Vibetool
-
-Admin produk:
-1. Login di `/admin/login`.
-2. Buka **Admin → Produk → Edit** produk software Anda.
-3. Scroll ke section **Webhook (opsional)**:
-   - **Webhook URL** — endpoint software builder (mis. `https://software-anda.com/api/vibetool-webhook`). Harus HTTPS di production.
-   - **Webhook Secret** — random string min 32 karakter. Dipakai untuk HMAC-SHA256 signature. Simpan secret yang sama di software builder.
-4. Save.
-
-Setelah disimpan, semua event lisensi untuk produk ini akan otomatis di-POST ke webhook URL.
-
-### 3.7.2 Format request yang dikirim Vibetool
-
-**Method:** `POST`
-**Content-Type:** `application/json`
-**Timeout:** Software builder harus respond dalam **10 detik**, kalau tidak Vibetool tandai gagal.
-
-**Headers:**
 ```
 Content-Type: application/json
 User-Agent: Vibetool-Webhook/1.0
 X-Vibetool-Event: license.issued
-X-Vibetool-Delivery: <UUID — unik per delivery, bisa pakai untuk dedup>
-X-Vibetool-Signature: sha256=<hex digest HMAC-SHA256 dari raw body + webhook_secret>
+X-Vibetool-Delivery: 5f0c2a4e-8a1d-4b7e-9c55-0d7f6f1f2b3a
+X-Vibetool-Signature: sha256=<HMAC-SHA256 dari body mentah dengan Webhook Secret>
 ```
 
-**Body (sama untuk semua 3 event):**
+`X-Vibetool-Signature` hanya ada kalau Webhook Secret diisi.
+
+Body, sama untuk ketiga kejadian:
+
 ```json
 {
   "event": "license.issued",
-  "occurred_at": "2025-12-25T10:30:00+00:00",
+  "occurred_at": "2026-12-25T10:30:00+00:00",
   "license": {
     "key": "ABCD-1234-EFGH-5678",
-    "assigned_at": "2025-12-25T10:30:00+00:00",
-    "expires_at": "2026-12-25T10:30:00+00:00",
+    "assigned_at": "2026-12-25T10:30:00+00:00",
+    "expires_at": "2027-12-25T10:30:00+00:00",
     "is_lifetime": false
   },
   "product": {
@@ -367,138 +290,106 @@ X-Vibetool-Signature: sha256=<hex digest HMAC-SHA256 dari raw body + webhook_sec
 }
 ```
 
-### 3.7.3 Verifikasi signature (WAJIB)
+#### 3.7.3 Memeriksa tanda tangan (wajib)
 
-Tanpa verifikasi siapa saja bisa POST data palsu ke webhook URL Anda. Selalu hitung signature dari raw body + secret, lalu bandingkan dengan header.
+Tanpa pemeriksaan ini, siapa pun bisa mengirim data palsu ke URL webhook Anda. Hitung tanda tangan dari body mentah, bukan dari JSON yang sudah diurai, lalu bandingkan dengan header-nya.
 
 **Node.js (Express)**
+
 ```javascript
 const crypto = require('node:crypto');
 const express = require('express');
+
 const app = express();
+const SECRET = process.env.VIBETOOL_WEBHOOK_SECRET;
 
-const WEBHOOK_SECRET = process.env.VIBETOOL_WEBHOOK_SECRET;
-
-// IMPORTANT: gunakan raw body, bukan parsed JSON, supaya signature match.
 app.post('/api/vibetool-webhook', express.raw({ type: 'application/json' }), (req, res) => {
-  const signature = req.header('X-Vibetool-Signature') || '';
-  const expected = 'sha256=' + crypto
-    .createHmac('sha256', WEBHOOK_SECRET)
-    .update(req.body)
-    .digest('hex');
-
-  // timing-safe compare
-  if (signature.length !== expected.length ||
-      !crypto.timingSafeEqual(Buffer.from(signature), Buffer.from(expected))) {
+  const expected = Buffer.from('sha256=' + crypto.createHmac('sha256', SECRET).update(req.body).digest('hex'));
+  const received = Buffer.from(req.header('X-Vibetool-Signature') || '');
+  if (received.length !== expected.length || !crypto.timingSafeEqual(received, expected)) {
     return res.status(401).json({ error: 'invalid signature' });
   }
 
   const payload = JSON.parse(req.body.toString());
-  // ... handle event ...
+  // proses payload.event di sini
 
-  res.status(200).json({ ok: true });
+  res.json({ ok: true });
 });
 ```
 
 **Python (Flask)**
+
 ```python
-import hmac, hashlib, os
-from flask import Flask, request, abort
+import hashlib
+import hmac
+import os
+
+from flask import Flask, abort, request
 
 app = Flask(__name__)
-WEBHOOK_SECRET = os.environ['VIBETOOL_WEBHOOK_SECRET']
+SECRET = os.environ['VIBETOOL_WEBHOOK_SECRET']
+
 
 @app.post('/api/vibetool-webhook')
 def webhook():
-    raw = request.get_data()  # raw bytes — BUKAN request.json
-    signature = request.headers.get('X-Vibetool-Signature', '')
-    expected = 'sha256=' + hmac.new(
-        WEBHOOK_SECRET.encode(), raw, hashlib.sha256
-    ).hexdigest()
-    if not hmac.compare_digest(signature, expected):
+    expected = 'sha256=' + hmac.new(SECRET.encode(), request.get_data(), hashlib.sha256).hexdigest()
+    received = request.headers.get('X-Vibetool-Signature', '')
+    if not hmac.compare_digest(received.encode(), expected.encode()):
         abort(401)
+
     payload = request.get_json()
-    # ... handle event ...
-    return {'ok': True}, 200
+    # proses payload['event'] di sini
+
+    return {'ok': True}
 ```
 
-**PHP (plain, tanpa framework)**
+**PHP**
+
 ```php
 <?php
-$secret = getenv('VIBETOOL_WEBHOOK_SECRET');
-$raw = file_get_contents('php://input');                       // raw bytes
-$signature = $_SERVER['HTTP_X_VIBETOOL_SIGNATURE'] ?? '';
-$expected = 'sha256=' . hash_hmac('sha256', $raw, $secret);
 
-if (! hash_equals($expected, $signature)) {
-    http_response_code(401);
-    echo json_encode(['error' => 'invalid signature']);
-    exit;
+$secret = getenv('VIBETOOL_WEBHOOK_SECRET');
+if (! $secret) {
+    http_response_code(500);
+    exit('Webhook Secret belum diatur.');
 }
+
+$raw = file_get_contents('php://input');
+$expected = 'sha256='.hash_hmac('sha256', $raw, $secret);
+if (! hash_equals($expected, $_SERVER['HTTP_X_VIBETOOL_SIGNATURE'] ?? '')) {
+    http_response_code(401);
+    exit('invalid signature');
+}
+
 $payload = json_decode($raw, true);
-// ... handle event ...
-http_response_code(200);
+// proses $payload['event'] di sini
+
 echo json_encode(['ok' => true]);
 ```
 
-### 3.7.4 Best practice di endpoint Anda
+#### 3.7.4 Kiriman gagal dan kiriman ganda
 
-- **Idempotent:** event yang sama bisa kebetulan dikirim 2x (mis. admin retry). Gunakan `X-Vibetool-Delivery` (UUID per delivery) untuk dedup, ATAU minimal cek `license.key` + `event` untuk skip kalau sudah pernah diproses.
-- **Respond cepat:** kembalikan `200` segera setelah validasi signature. Lakukan pekerjaan berat (kirim email, panggil API lain) di background job — Vibetool akan tandai gagal kalau request >10 detik.
-- **Status code:** `2xx` = sukses. `3xx`/`4xx`/`5xx` = gagal (admin lihat di log delivery).
-- **Logging:** simpan setiap delivery (event, payload, response) supaya bisa di-audit kalau ada masalah.
-
-### 3.7.5 Retry & log
-
-Setiap event di-log otomatis di `/admin/produk/{id}/edit → Lihat Riwayat Pengiriman Webhook`:
-
-- Detail status code, response body, signature, dan payload tersimpan.
-- Kalau gagal (timeout / non-2xx), admin bisa klik **Retry** untuk kirim ulang manual. Vibetool **tidak** auto-retry — admin yang putuskan kapan retry.
-- Setiap retry mencatat attempt # baru di tabel delivery (row asli tidak di-overwrite).
+- Jawab `200` segera setelah tanda tangannya cocok, lalu kerjakan hal berat di latar belakang. Jawaban selain `2xx`, atau yang lebih lama dari 10 detik, dicatat gagal.
+- VibeTool tidak mengirim ulang sendiri. Admin melihat setiap kiriman lewat tautan **Riwayat pengiriman** di halaman edit produk, dan bisa klik **Kirim ulang** pada yang gagal.
+- Kiriman ulang memakai `X-Vibetool-Delivery` baru dengan isi yang sama. Kenali kiriman ganda dari gabungan `event`, `license.key`, dan `occurred_at`.
 
 ---
 
-## 4. Mode B — Software Gratis (Login Akun Vibetool)
+## 4. Mode B: software gratis
 
-### 4.1 Flow di software
+### 4.1 Alur
 
-```
-[User pasang software]
-        │
-        ▼
-[Software tampilkan form: Email + Password (akun Vibetool)]
-        │
-        ▼
-[Software POST ke /api/auth/validate-member]
-        │
-        ▼
-   ┌────────┴────────────────────────────────┐
-   │ valid: true                              │ → simpan token lokal* → buka aplikasi
-   │ valid: false, error: invalid_credentials │ → email/password salah
-   │ valid: false, error: account_inactive    │ → akun belum diaktifkan admin
-   │ valid: false, error: no_access           │ → akun belum klaim produk ini di Vibetool
-   │ valid: false, error: product_not_found   │ → slug produk salah (bug software)
-   └──────────────────────────────────────────┘
-```
+1. Software menampilkan isian email dan password akun VibeTool.
+2. Software mengirimnya ke `/api/auth/validate-member`.
+3. Kalau `valid` bernilai `true`, simpan tanda sudah masuk beserta `user.id` dan `user.email`, lalu buka software.
+4. Kalau ditolak, tampilkan `message` dan tombol yang sesuai dari tabel 4.4.
 
-> *Software **tidak menyimpan password** lokal. Yang disimpan cukup boolean "sudah login" + cached `user.id` & `user.email`. Re-validate ke server saat startup berikutnya kalau perlu, atau hanya saat user logout/login ulang.
+Jangan menyimpan password di perangkat.
 
-**Penting — perilaku software yang benar:**
-- **Jangan simpan password user** di file/registry. Validasi sekali di startup, lalu simpan flag "authorized" + email saja.
-- Kalau error `account_inactive` atau `no_access`, tampilkan tombol **"Hubungi Admin"** + tombol **"Klaim di Vibetool"** (link ke landing page).
-- Kalau error `invalid_credentials`, beri tombol **"Daftar"** kalau Anda support register flow (Section 4.5).
+### 4.2 Permintaan
 
-### 4.2 Endpoint validasi
+`POST https://vibetool.id/api/auth/validate-member`, dengan header yang sama seperti di 3.2.
 
-**`POST /api/auth/validate-member`**
-
-Headers wajib:
-```
-Content-Type: application/json
-Accept: application/json
-```
-
-Body (JSON):
 ```json
 {
   "email": "budi@example.com",
@@ -507,13 +398,13 @@ Body (JSON):
 }
 ```
 
-| Field | Wajib | Tipe | Keterangan |
+| Isian | Wajib | Tipe | Keterangan |
 |---|---|---|---|
-| `email` | ya | email | Email akun Vibetool user. |
-| `password` | ya | string | Password akun Vibetool user (plain di request body — transport-nya HTTPS). |
-| `product_slug` | **ya** | string **atau** array | Slug produk free yang ingin diakses. Boleh kirim array untuk satu software yang menerima beberapa produk free — lihat 3.2.1 (perilaku identik dengan Mode A). |
+| `email` | ya | string | Email akun VibeTool. |
+| `password` | ya | string | Password akun VibeTool. |
+| `product_slug` | ya | string atau array | Slug produk gratis Anda. Array berlaku seperti di 3.2.1. |
 
-### 4.3 Response sukses (HTTP 200)
+### 4.3 Jawaban berhasil (HTTP 200)
 
 ```json
 {
@@ -534,27 +425,24 @@ Body (JSON):
 }
 ```
 
-Tampilkan `user.name` di software seperti pada Mode A. Kalau Anda kirim `product_slug` sebagai array, `matched_slug` memberi tahu produk mana yang dipakai user (dipilih berdasar urutan pertama di array yang user punya akses berbayar).
+Kalau `product_slug` dikirim sebagai array, `matched_slug` berisi slug pertama di daftar Anda yang sudah diklaim atau dibeli akun itu.
 
-### 4.4 Response gagal
+### 4.4 Jawaban ditolak
 
-| HTTP | `error` | Arti | UI yang disarankan |
+| HTTP | `error` | Artinya | Yang dilakukan software |
 |---|---|---|---|
-| 422 | (validasi Laravel) | Email/password/slug kosong / format salah | Tampilkan ulang form. |
-| 404 | `product_not_found` | Slug salah / produk dinonaktifkan admin | **Bug di software** — log untuk developer. |
-| 401 | `invalid_credentials` | Email/password salah | "Email atau password salah." + tombol Daftar. |
-| 403 | `account_inactive` | Akun masih `pending` (belum diaktifkan admin) | "Akun belum diaktifkan. Hubungi admin." |
-| 403 | `no_access` | Akun valid, tapi belum klaim produk gratis ini | "Silakan klaim produk dulu di Vibetool" + link `https://vibetool.id/p/{slug}` |
+| 422 | tidak ada | Isian kosong atau formatnya salah. Rinciannya ada di `errors`. | Tampilkan isiannya lagi. |
+| 404 | `product_not_found` | Slug salah, atau produknya dinonaktifkan admin. | Periksa slug di kode software. |
+| 401 | `invalid_credentials` | Email atau password salah. | Tampilkan isiannya lagi. |
+| 403 | `account_inactive` | Akun belum diaktifkan admin. | Tampilkan tombol Hubungi Admin. |
+| 403 | `no_access` | Akun belum klaim produk ini. | Beri tautan ke `https://vibetool.id/p/{slug}` untuk klaim. |
 
-### 4.5 (Opsional) Daftar member baru langsung dari software
+Pembuat produk tidak bisa klaim produknya sendiri, jadi ujilah dengan akun lain.
 
-Kalau Anda ingin user bisa **register tanpa keluar dari software**:
+### 4.5 Mendaftarkan member baru dari software (opsional)
 
-**`POST /api/auth/register`**
+`POST https://vibetool.id/api/auth/register`, dengan header yang sama seperti di 3.2.
 
-Rate limit: **10 request/menit/IP**.
-
-Body (JSON):
 ```json
 {
   "name": "Budi Tester",
@@ -565,15 +453,16 @@ Body (JSON):
 }
 ```
 
-| Field | Wajib | Keterangan |
+| Isian | Wajib | Keterangan |
 |---|---|---|
 | `name` | ya | Nama lengkap. |
-| `email` | ya | Email valid, unik. |
-| `whatsapp_number` | tidak (tapi sangat disarankan) | Format bebas (08xx / +62xx / 8xx) — server normalize ke `62xxxxxxxxxx`. Wajib kalau Anda mau admin bisa hubungi user via WA untuk aktivasi. |
-| `password` | ya | Min 8 karakter (Laravel default). |
-| `password_confirmation` | ya | Harus sama dengan `password`. |
+| `email` | ya | Email yang benar-benar ada dan belum terdaftar. |
+| `whatsapp_number` | disarankan | Dipakai admin untuk mengaktifkan akun. Format `08...`, `8...`, dan `+62...` diubah menjadi `62...`. |
+| `password` | ya | Paling sedikit 8 karakter. |
+| `password_confirmation` | ya | Sama dengan `password`. |
 
-Response sukses (HTTP 201):
+Jawaban berhasil (HTTP 201):
+
 ```json
 {
   "ok": true,
@@ -588,335 +477,297 @@ Response sukses (HTTP 201):
 }
 ```
 
-**Akun baru ber-status `pending`** — admin harus aktifkan dulu lewat dashboard Vibetool sebelum user bisa login. Software harus tampilkan instruksi:
+Akun baru harus diaktifkan admin sebelum bisa dipakai. Beri tahu pengguna, misalnya: "Akun berhasil dibuat. Admin akan menghubungi Anda lewat WhatsApp untuk aktivasi."
 
-> *"Akun berhasil dibuat. Admin akan menghubungi Anda lewat WhatsApp untuk aktivasi. Setelah aktif, login dengan email & password yang sudah Anda buat."*
+Jawaban ditolak (HTTP 422), dengan pesan per isian di `errors`:
 
-Response gagal validasi (HTTP 422):
 ```json
 {
   "ok": false,
   "error": "validation_error",
   "message": "Data tidak valid. Periksa kembali isian.",
   "errors": {
-    "email": ["The email has already been taken."],
-    "password": ["The password field confirmation does not match."]
+    "email": ["Email ini sudah dipakai."],
+    "password": ["Ulangan password tidak sama."]
   }
 }
 ```
 
-Iterate `errors` (object dengan key = field, value = array of pesan) untuk tampilkan inline error per field.
-
 ---
-## 5. Tombol "Hubungi Admin"
 
-Ambil nomor WA admin dari endpoint publik supaya selalu up-to-date kalau admin ganti nomor:
+## 5. Tombol Hubungi Admin
 
-**`GET /api/setting/whatsapp-admin`**
+Ambil nomornya dari API supaya tetap benar kalau admin mengganti nomor:
 
-Rate limit: 60 req/menit/IP.
+`GET https://vibetool.id/api/setting/whatsapp-admin`
 
-Response sukses:
 ```json
-{ "number": "6282312181216" }
+{ "number": "6281234567890" }
 ```
 
-Response gagal (admin belum set):
-```json
-{ "number": null, "message": "Nomor WhatsApp admin belum dikonfigurasi." }
-```
+Kalau admin belum mengisinya, API menjawab HTTP 404 dengan `"number": null`.
 
-**Cara pakai di software** — generate link `https://wa.me/{number}?text=...`:
-```
-https://wa.me/6282312181216?text=Halo%20admin%2C%20saya%20butuh%20bantuan%20software%20{nama_software}
-```
+Buka tautan ini di browser pengguna:
 
-Buka link ini di browser default user — WA Web / WA Desktop / WA HP akan langsung membuka chat ke admin.
+```
+https://wa.me/6281234567890?text=Halo%20admin%2C%20saya%20butuh%20bantuan%20software%20Telegram%20Blaster%20Pro
+```
 
 ---
 
-## 6. Contoh kode (3 bahasa populer)
+## 6. Contoh kode
 
-### 6.1 Node.js (`fetch`, built-in di Node 18+)
+Fungsi di bawah melempar error kalau lisensinya belum bisa diperiksa: internet mati, lewat 10 detik, atau server sedang bermasalah. Perlakukan error itu dengan aturan 7 hari di [3.1](#31-alur), bukan sebagai penolakan.
+
+### 6.1 Node.js
+
+Node.js 18 ke atas, tanpa paket tambahan.
 
 ```javascript
-// licenseClient.js
-const os = require('node:os');
+const { execFileSync } = require('node:child_process');
 const crypto = require('node:crypto');
+const fs = require('node:fs');
+const os = require('node:os');
 
 const BASE_URL = 'https://vibetool.id/api';
-const PRODUCT_SLUG = 'telegram-blaster-pro'; // hardcode slug produk Anda
+const PRODUCT_SLUG = 'telegram-blaster-pro'; // ganti dengan slug produk Anda
 
-function getDeviceFingerprint() {
-  const ifaces = os.networkInterfaces();
-  let mac = '';
-  for (const name of Object.keys(ifaces)) {
-    for (const iface of ifaces[name]) {
-      if (!iface.internal && iface.mac && iface.mac !== '00:00:00:00:00:00') { mac = iface.mac; break; }
+function machineId() {
+  try {
+    if (process.platform === 'win32') {
+      const args = ['query', 'HKLM\\SOFTWARE\\Microsoft\\Cryptography', '/v', 'MachineGuid', '/reg:64'];
+      return execFileSync('reg', args, { encoding: 'utf8', windowsHide: true }).match(/REG_SZ\s+(\S+)/)[1];
     }
-    if (mac) break;
+    if (process.platform === 'darwin') {
+      const args = ['-rd1', '-c', 'IOPlatformExpertDevice'];
+      return execFileSync('ioreg', args, { encoding: 'utf8' }).match(/"IOPlatformUUID" = "([^"]+)"/)[1];
+    }
+    return fs.readFileSync('/etc/machine-id', 'utf8').trim();
+  } catch {
+    return os.hostname();
   }
-  const raw = [mac, os.hostname(), os.platform(), os.arch(), os.userInfo().username].join('|');
-  return crypto.createHash('sha256').update(raw).digest('hex');
 }
 
-function getDeviceLabel() {
-  return `${os.hostname()} - ${os.platform()} ${os.arch()}`;
-}
-
-async function validateLicense(key) {
-  const res = await fetch(`${BASE_URL}/license/validate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify({
-      key,
-      product_slug: PRODUCT_SLUG,
-      device_fingerprint: getDeviceFingerprint(),
-      device_label: getDeviceLabel(),
-    }),
+async function request(path, body) {
+  const res = await fetch(BASE_URL + path, {
+    method: body ? 'POST' : 'GET',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: body && JSON.stringify(body),
+    signal: AbortSignal.timeout(10_000),
   });
-  const data = await res.json();
-  return { ok: res.ok, ...data };
+  if (res.status === 429 || res.status >= 500) throw new Error(`Server menjawab HTTP ${res.status}`);
+  return res.json();
 }
 
-async function validateMember(email, password) {
-  const res = await fetch(`${BASE_URL}/auth/validate-member`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-    body: JSON.stringify({ email, password, product_slug: PRODUCT_SLUG }),
+function validateLicense(key) {
+  return request('/license/validate', {
+    key,
+    product_slug: PRODUCT_SLUG,
+    device_fingerprint: crypto.createHash('sha256').update(machineId()).digest('hex'),
+    device_label: os.hostname().slice(0, 64),
   });
-  const data = await res.json();
-  return { ok: res.ok, ...data };
 }
 
-async function getAdminWhatsapp() {
-  const res = await fetch(`${BASE_URL}/setting/whatsapp-admin`);
-  const data = await res.json();
-  return data.number; // string atau null
+function validateMember(email, password) {
+  return request('/auth/validate-member', { email, password, product_slug: PRODUCT_SLUG });
 }
 
-// Pemakaian:
-(async () => {
-  const result = await validateLicense('ABCD-1234-EFGH-5678');
-  if (result.valid) {
-    console.log(`Login OK, user: ${result.license.user.name}`);
-  } else {
-    console.error(`Error: ${result.message}`);
-  }
-})();
+async function adminWhatsapp() {
+  return (await request('/setting/whatsapp-admin')).number; // null kalau belum diatur
+}
+
+// Contoh pemakaian
+validateLicense('ABCD-1234-EFGH-5678')
+  .then((r) => console.log(r.valid ? `Aktif atas nama ${r.license.user.name}` : r.message))
+  .catch((e) => console.log(`Belum bisa diperiksa: ${e.message}`));
 ```
 
-### 6.2 Python (`requests`)
+### 6.2 Python
+
+Butuh paket `requests` (`pip install requests`).
 
 ```python
+import hashlib
+import platform
+import re
+import subprocess
+
 import requests
 
 BASE_URL = 'https://vibetool.id/api'
-PRODUCT_SLUG = 'telegram-blaster-pro'
+PRODUCT_SLUG = 'telegram-blaster-pro'  # ganti dengan slug produk Anda
 
-def _device_fingerprint() -> str:
-    import uuid, platform, hashlib, getpass
-    raw = '|'.join([
-        format(uuid.getnode(), 'x'),
-        platform.node(),
-        platform.system(),
-        platform.machine(),
-        getpass.getuser(),
-    ])
-    return hashlib.sha256(raw.encode()).hexdigest()
 
-def _device_label() -> str:
-    import platform
-    return f"{platform.node()} - {platform.system()} {platform.machine()}"
+def machine_id() -> str:
+    try:
+        if platform.system() == 'Windows':
+            import winreg
+            access = winreg.KEY_READ | winreg.KEY_WOW64_64KEY
+            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SOFTWARE\Microsoft\Cryptography', 0, access) as key:
+                return winreg.QueryValueEx(key, 'MachineGuid')[0]
+        if platform.system() == 'Darwin':
+            out = subprocess.check_output(['ioreg', '-rd1', '-c', 'IOPlatformExpertDevice'], text=True)
+            return re.search(r'"IOPlatformUUID" = "([^"]+)"', out).group(1)
+        with open('/etc/machine-id') as file:
+            return file.read().strip()
+    except Exception:
+        return platform.node()
+
+
+def request(path: str, body: dict | None = None) -> dict:
+    method = 'POST' if body else 'GET'
+    r = requests.request(method, BASE_URL + path, json=body, headers={'Accept': 'application/json'}, timeout=10)
+    if r.status_code == 429 or r.status_code >= 500:
+        r.raise_for_status()
+    return r.json()
+
 
 def validate_license(key: str) -> dict:
-    r = requests.post(
-        f'{BASE_URL}/license/validate',
-        json={
-            'key': key,
-            'product_slug': PRODUCT_SLUG,
-            'device_fingerprint': _device_fingerprint(),
-            'device_label': _device_label(),
-        },
-        headers={'Accept': 'application/json'},
-        timeout=10,
-    )
-    return r.json()
+    return request('/license/validate', {
+        'key': key,
+        'product_slug': PRODUCT_SLUG,
+        'device_fingerprint': hashlib.sha256(machine_id().encode()).hexdigest(),
+        'device_label': platform.node()[:64],
+    })
+
 
 def validate_member(email: str, password: str) -> dict:
-    r = requests.post(
-        f'{BASE_URL}/auth/validate-member',
-        json={'email': email, 'password': password, 'product_slug': PRODUCT_SLUG},
-        headers={'Accept': 'application/json'},
-        timeout=10,
-    )
-    return r.json()
+    return request('/auth/validate-member', {'email': email, 'password': password, 'product_slug': PRODUCT_SLUG})
 
-def get_admin_whatsapp() -> str | None:
-    r = requests.get(f'{BASE_URL}/setting/whatsapp-admin', timeout=10)
-    return r.json().get('number')
 
-# Pemakaian:
-result = validate_license('ABCD-1234-EFGH-5678')
-if result.get('valid'):
-    print(f"Login OK, user: {result['license']['user']['name']}")
-else:
-    print(f"Error: {result.get('message')}")
+def admin_whatsapp() -> str | None:
+    return request('/setting/whatsapp-admin').get('number')
+
+
+# Contoh pemakaian
+if __name__ == '__main__':
+    try:
+        result = validate_license('ABCD-1234-EFGH-5678')
+        print(f"Aktif atas nama {result['license']['user']['name']}" if result.get('valid') else result['message'])
+    except requests.RequestException as error:
+        print(f'Belum bisa diperiksa: {error}')
 ```
 
-### 6.3 PHP (cURL, plain — tidak butuh Laravel/framework)
+### 6.3 PHP
+
+PHP 8 ke atas dengan ekstensi cURL. Contoh ini untuk skrip web yang dipasang pembeli di hosting, jadi satu domain dihitung satu perangkat. Periksa sekali sehari, bukan di setiap halaman.
 
 ```php
 <?php
 
-const BASE_URL = 'https://vibetool.id/api';
-const PRODUCT_SLUG = 'telegram-blaster-pro';
+const VIBETOOL_URL = 'https://vibetool.id/api';
+const VIBETOOL_SLUG = 'telegram-blaster-pro'; // ganti dengan slug produk Anda
 
-function vibetoolPost(string $path, array $payload): array
+function vibetoolRequest(string $path, ?array $body = null): array
 {
-    $ch = curl_init(BASE_URL . $path);
+    $ch = curl_init(VIBETOOL_URL.$path);
     curl_setopt_array($ch, [
-        CURLOPT_POST => true,
-        CURLOPT_RETURNTRANSFER => true,
         CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'Accept: application/json'],
-        CURLOPT_POSTFIELDS => json_encode($payload),
+        CURLOPT_RETURNTRANSFER => true,
         CURLOPT_TIMEOUT => 10,
     ]);
-    $body = curl_exec($ch);
-    curl_close($ch);
-    return json_decode($body, true) ?? [];
-}
-
-function vibetoolDeviceFingerprint(): string {
-    $mac = '';
-    if (PHP_OS_FAMILY === 'Windows') {
-        @exec('getmac', $out);
-        foreach ($out as $line) {
-            if (preg_match('/([0-9A-F]{2}[-:]){5}[0-9A-F]{2}/i', $line, $m)) { $mac = $m[0]; break; }
-        }
-    } else {
-        @exec('ip link show 2>/dev/null || ifconfig 2>/dev/null', $out);
-        foreach ($out as $line) {
-            if (preg_match('/(?:HWaddr|ether|link\/ether)\s+([0-9a-f:]{17})/i', $line, $m)) { $mac = $m[1]; break; }
-        }
+    if ($body) {
+        curl_setopt($ch, CURLOPT_POSTFIELDS, json_encode($body));
     }
-    $raw = implode('|', [$mac, php_uname('n'), php_uname('s'), php_uname('m'), get_current_user()]);
-    return hash('sha256', $raw);
+    $data = json_decode((string) curl_exec($ch), true);
+    $status = curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    if (! is_array($data) || $status === 429 || $status >= 500) {
+        throw new RuntimeException(curl_error($ch) ?: "Server menjawab HTTP $status");
+    }
+
+    return $data;
 }
 
-function validateLicense(string $key): array
+function validateLicense(string $key, string $domain): array
 {
-    return vibetoolPost('/license/validate', [
+    $domain = preg_replace('/^www\./', '', strtolower($domain));
+
+    return vibetoolRequest('/license/validate', [
         'key' => $key,
-        'product_slug' => PRODUCT_SLUG,
-        'device_fingerprint' => vibetoolDeviceFingerprint(),
-        'device_label' => php_uname('n') . ' - ' . php_uname('s'),
+        'product_slug' => VIBETOOL_SLUG,
+        'device_fingerprint' => hash('sha256', $domain),
+        'device_label' => substr($domain, 0, 64),
     ]);
 }
 
 function validateMember(string $email, string $password): array
 {
-    return vibetoolPost('/auth/validate-member', [
+    return vibetoolRequest('/auth/validate-member', [
         'email' => $email,
         'password' => $password,
-        'product_slug' => PRODUCT_SLUG,
+        'product_slug' => VIBETOOL_SLUG,
     ]);
 }
 
-// Pemakaian:
-$result = validateLicense('ABCD-1234-EFGH-5678');
-if ($result['valid'] ?? false) {
-    echo "Login OK, user: {$result['license']['user']['name']}\n";
-} else {
-    echo "Error: {$result['message']}\n";
+function adminWhatsapp(): ?string
+{
+    return vibetoolRequest('/setting/whatsapp-admin')['number'] ?? null;
+}
+
+// Contoh pemakaian
+try {
+    $result = validateLicense('ABCD-1234-EFGH-5678', $_SERVER['HTTP_HOST'] ?? 'toko-budi.com');
+    echo ($result['valid'] ?? false) ? "Aktif atas nama {$result['license']['user']['name']}" : $result['message'];
+} catch (RuntimeException $e) {
+    echo "Belum bisa diperiksa: {$e->getMessage()}";
 }
 ```
 
 ---
 
-## 7. Checklist integrasi (untuk developer / AI integrator)
+## 7. Daftar periksa
 
-Tandai satu per satu:
+Semua software:
 
-**Untuk SEMUA software:**
-- [ ] Sudah dapat `product_slug` dari admin Vibetool / dari URL landing page.
-- [ ] Hardcode `BASE_URL = "https://vibetool.id/api"` di config software.
-- [ ] Hardcode `PRODUCT_SLUG` di config software.
-- [ ] Pakai HTTPS (jangan `http://`), karena password / license dikirim plain.
-- [ ] Set timeout HTTP request ~10 detik supaya UI tidak gantung saat network lambat.
-- [ ] Tampilkan pesan error dari field `message` apa adanya — sudah bahasa Indonesia user-friendly.
-- [ ] Tambah tombol **"Hubungi Admin"** yang fetch nomor WA dari `/setting/whatsapp-admin` lalu buka `wa.me/{number}?text=...`.
+- Slug di kode sama dengan bagian terakhir alamat halaman produknya.
+- Semua permintaan memakai `https://` dan batas waktu 10 detik.
+- Pesan penolakan diambil dari `message`, bukan ditulis sendiri.
+- Software tidak macet dan tidak terkunci saat internet mati (aturan 7 hari di 3.1).
 
-**Khusus software BERBAYAR (Mode A):**
-- [ ] Form input lisensi muncul saat first run.
-- [ ] POST ke `/license/validate` dengan `{ key, product_slug, device_fingerprint, device_label }`.
-- [ ] Fingerprint device stabil di device yang sama (lihat Section 3.6 — hash dari MAC + hostname + OS + username, BUKAN random UUID).
-- [ ] Cache hasil sukses di file lokal (key only, atau key + cached timestamp).
-- [ ] Re-validate maksimal 1x per startup.
-- [ ] Handle `license_not_found` (key salah), `license_expired` (perpanjangan), dan `device_limit_exceeded` (tampilkan list device terdaftar + tombol Hubungi Admin).
+Software berbayar (Mode A):
 
-**Khusus software GRATIS (Mode B):**
-- [ ] Form login (email + password) muncul saat first run.
-- [ ] POST ke `/auth/validate-member` dengan `{ email, password, product_slug }`.
-- [ ] **JANGAN simpan password lokal** — cukup flag "authorized" + `user.id`/`email`.
-- [ ] Handle `invalid_credentials` (form ulang), `account_inactive` (hubungi admin), `no_access` (link ke landing page klaim).
-- [ ] (Opsional) Form registrasi yang POST ke `/auth/register` + instruksi tunggu aktivasi admin.
+- Isian kunci muncul saat software dibuka pertama kali.
+- Kunci asal, misalnya `COBA-0000-0000-0000`, ditolak.
+- Kunci yang benar membuka software, dan tidak ditanyakan lagi saat software dibuka ulang.
+- ID perangkatnya sama setelah komputer dinyalakan ulang dan setelah ganti jaringan.
+- `license_expired` dan `device_limit_exceeded` menampilkan tautan yang sesuai (lihat 3.4).
 
-**Sebelum rilis:**
-- [ ] Test lengkap dengan key/akun real di staging Vibetool (request admin buatkan dummy).
-- [ ] Test semua skenario gagal (key salah, key expired, akun pending, akun belum klaim).
-- [ ] Test offline behavior (graceful degradation, bukan crash).
+Software gratis (Mode B):
+
+- Password tidak disimpan di perangkat.
+- `account_inactive` dan `no_access` menampilkan tombol yang sesuai (lihat 4.4).
 
 ---
 
-## 8. FAQ
+## 8. Tanya jawab
 
-**Q: Software saya butuh limit jumlah device per lisensi (mis. 1 lisensi = 1 PC). Bagaimana?**
-A: Saat ini API hanya memvalidasi key & expiry, **tidak** ada device tracking. Implementasi device-binding di sisi software:
-- Generate device fingerprint (hash MAC + hostname + dll).
-- Saat user pertama kali aktivasi, simpan fingerprint di file lokal **dan** di server software Anda sendiri (kalau ada).
-- Saat startup, cek fingerprint match.
-- Untuk multi-device tracking server-side, butuh fitur baru di Vibetool — request ke admin.
+**Bagaimana mendapat kunci asli untuk menguji?**\
+Pembuat produk otomatis mendapat satu kunci untuk produknya sendiri begitu produknya disetujui. Kuncinya ada di Lisensi Saya. Untuk produk yang diunggah admin, beli dengan akun member lain lalu tandai lunas.
 
-**Q: Bagaimana cara cancel/revoke lisensi user yang refund?**
-A: Admin Vibetool akan ubah `order` status ke non-`paid` (atau hapus `order_id` dari `license`) → endpoint `/license/validate` otomatis return `license_not_found`. Software cukup re-validate periodically.
+**Bagaimana mencabut lisensi pembeli yang uangnya dikembalikan?**\
+Admin klik **Batalkan Lunas** di detail member, atau menghapus kuncinya di menu Lisensi. Sejak itu API menjawab `license_not_found`, dan software terkunci pada pemeriksaan berikutnya.
 
-**Q: Apakah ada webhook ketika lisensi baru di-issue?**
-A: Belum. Saat ini polling-based. Kalau perlu webhook, request ke admin.
+**Kunci yang benar ditolak dengan `license_not_found`. Kenapa?**\
+Biasanya slug di software tidak sama dengan slug produknya, misalnya karena judul produk pernah diganti. Cocokkan dengan alamat halaman produknya.
 
-**Q: Endpoint butuh API key / authentication?**
-A: Tidak. Semua endpoint di Section 2 publik (rate-limited di sisi server). Validasi terjadi via license key (Mode A) atau email+password (Mode B) — itu sendiri sudah berfungsi sebagai credential.
+**Apakah API butuh API key?**\
+Tidak. Kunci lisensi, atau email dan password member, sudah menjadi buktinya.
 
-**Q: User saya pakai WhatsApp tapi nomornya bukan Indonesia. Apakah `whatsapp_number` di register support?**
-A: Helper normalisasi saat ini optimized untuk nomor Indonesia (62). Format internasional lain (`+1...`, `+44...`) di-strip non-digit dan disimpan apa adanya — bisa, tapi format display di dashboard admin mungkin kurang rapi. Untuk produk yang target user internasional, isi `whatsapp_number` opsional / kosong.
-
-**Q: Kalau Vibetool down / network error, apakah software bisa tetap jalan?**
-A: Itu keputusan Anda sebagai builder software. Saran: simpan timestamp validasi terakhir, izinkan offline grace period ~7 hari, tampilkan warning di UI kalau cache > 1 hari.
-
-**Q: Bisakah saya test endpoint tanpa akun real?**
-A: Ya — endpoint produktif menerima request siapa pun, tinggal pakai key/email/password yang akan return error (`license_not_found` / `invalid_credentials`). Untuk happy path, request admin buatkan dummy akun + lisensi di environment staging.
+**Bolehkah memakai nomor WhatsApp luar negeri saat mendaftar?**\
+Boleh. Nomornya disimpan sebagai angka saja, tanpa tanda `+`.
 
 ---
 
-## 9. Untuk AI assistant yang mengintegrasi software ini
+## 9. Untuk AI yang memasang lisensi
 
-Kalau Anda AI (Devin / lainnya) yang ditugaskan integrasi software ke Vibetool, ikuti langkah ini:
-
-1. **Tanya developer / user**:
-   - Software ini tipe **berbayar** (license key) atau **gratis** (login akun Vibetool)?
-   - Apa `product_slug`-nya? (Cek URL landing page di Vibetool: `https://vibetool.id/p/{slug}`)
-   - Bahasa pemrograman / framework software-nya apa? (Node.js / Python / PHP / lainnya)
-2. **Pilih Section 3 (Mode A) atau Section 4 (Mode B)** sesuai jawaban.
-3. **Copy snippet code** dari Section 6 sesuai bahasa software, ubah `PRODUCT_SLUG`.
-4. **Jalankan checklist Section 7** untuk semua item — jangan skip.
-5. **Test live** dengan request dummy key/akun ke admin Vibetool sebelum rilis.
-
-Jangan tambah lapisan baru (mis. JWT signing, OAuth flow, dll) — endpoint sudah final dan stateless. Tambahan akan menambah complexity tanpa benefit.
-
-Kalau ada kebutuhan endpoint baru (mis. webhook, list lisensi user, device tracking) — **jangan modifikasi software untuk hack workaround**. Open issue / request ke admin Vibetool dulu.
+1. Tanyakan ke pemilik software: produknya berbayar atau gratis, dan apa slug-nya? Slug ada di alamat halaman produk, `https://vibetool.id/p/{slug}`.
+2. Untuk software berbayar ikuti bagian 3, untuk software gratis ikuti bagian 4.
+3. Pakai contoh kode di bagian 6 sesuai bahasa software-nya, lalu ganti slug-nya.
+4. Kerjakan semua butir di bagian 7.
+5. Kalau software-nya sudah mengirim `device_fingerprint`, pertahankan cara membuatnya.
+6. Jangan menambah lapisan lain seperti JWT atau OAuth. API ini tidak membutuhkannya.
+7. Kalau butuh endpoint yang belum ada, sampaikan ke pemilik software supaya diminta ke admin VibeTool. Jangan membuat jalan pintas.
 
 ---
 
-**Document version:** 1.0
-**Last updated:** 2026-05-30
-**Maintainer:** Admin Vibetool (`admin@vibetool.id`)
+Versi 1.1, 31 Desember 2026.

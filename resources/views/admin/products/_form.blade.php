@@ -46,7 +46,7 @@
                         <option value="software" @selected($type === 'software')>Software / Tool (dengan lisensi)</option>
                         <option value="free" @selected($type === 'free')>Produk Gratis (Software via login akun)</option>
                     </select>
-                    <p class="dk-hint" data-for="software">Kunci lisensi unik dikirim otomatis ke member.</p>
+                    <p class="dk-hint" data-for="software">Setiap pembeli otomatis mendapat satu kunci. Software-nya harus memeriksa kunci itu, caranya ada di <a href="{{ route('admin.licenses.guide', array_filter(['produk' => $product?->slug])) }}" target="_blank" class="underline">panduan lisensi</a>.</p>
                     <p class="dk-hint" data-for="free">Harga otomatis 0 dan tombol "Beli Sekarang" berubah jadi "Dapatkan Gratis". Software divalidasi pakai email dan password akun VibeTool.Id member.</p>
                     @error('product_type') <p class="dk-err">{{ $message }}</p> @enderror
                 </div>
@@ -128,7 +128,7 @@
                     <h2 class="dk-tile-title">Webhook <span class="dk-optional">(opsional)</span></h2>
                     @if($product?->webhook_url)<a href="{{ route('admin.products.webhook-deliveries', $product) }}" class="dk-link">Riwayat pengiriman<x-icon name="arrow"/></a>@endif
                 </div>
-                <p class="dk-hint mb-5">Memberi tahu software Anda saat lisensi terbit (issued), dicabut (revoked), atau diperpanjang (renewed). Format datanya ada di <a href="/docs/SOFTWARE_INTEGRATION.md" target="_blank" class="underline">dokumen integrasi</a>.</p>
+                <p class="dk-hint mb-5">Memberi tahu software Anda saat lisensi terbit (issued), dicabut (revoked), atau diperpanjang (renewed). Format datanya ada di <a href="{{ route('docs.license') }}#37-webhook" target="_blank" class="underline">dokumen teknis</a>.</p>
                 <div class="dk-field">
                     <label for="webhook_url" class="dk-label">Webhook URL</label>
                     <input type="url" name="webhook_url" id="webhook_url" value="{{ old('webhook_url', $product->webhook_url ?? '') }}" placeholder="https://software-anda.com/api/vibetool-webhook" class="w-full dk-input">

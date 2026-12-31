@@ -37,7 +37,7 @@
                     <option value="software" @selected($type === 'software')>Software / Tool (dengan lisensi)</option>
                     <option value="free" @selected($type === 'free')>Produk Gratis (Software via login akun)</option>
                 </select>
-                <p class="dk-hint" data-type="software">Kunci lisensi unik dikirim otomatis ke member.</p>
+                <p class="dk-hint" data-type="software">Setiap pembeli otomatis mendapat satu kunci. Software-nya harus memeriksa kunci itu, caranya ada di <a href="{{ route('dashboard.license-guide', array_filter(['produk' => $product?->slug])) }}" target="_blank" class="underline">panduan lisensi</a>.</p>
                 <p class="dk-hint" data-type="free">Harga otomatis 0, member klaim langsung tanpa checkout.</p>
                 @error('product_type') <p class="dk-err">{{ $message }}</p> @enderror
             </div>

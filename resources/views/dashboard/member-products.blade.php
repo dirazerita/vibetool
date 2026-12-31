@@ -11,7 +11,10 @@
         <h1>Produk Saya</h1>
         <p>Produk yang Anda jual di VibeTool. Setiap produk ditinjau admin sebelum tampil.</p>
     </div>
-    <a href="{{ route('dashboard.member-products.create') }}" class="dk-btn dk-btn-primary"><x-icon name="plus"/>Upload Produk Baru</a>
+    <div class="flex flex-wrap gap-2">
+        <a href="{{ route('dashboard.license-guide') }}" class="dk-btn dk-btn-outline"><x-icon name="book"/>Panduan lisensi</a>
+        <a href="{{ route('dashboard.member-products.create') }}" class="dk-btn dk-btn-primary"><x-icon name="plus"/>Upload Produk Baru</a>
+    </div>
 </div>
 
 @if($products->isEmpty())

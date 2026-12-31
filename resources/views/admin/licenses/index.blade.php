@@ -7,12 +7,14 @@
         <h1>Manajemen Lisensi</h1>
         <p>Produk bertipe Software / Tool beserta kunci lisensinya. Kunci dibuat otomatis setiap ada pesanan lunas.</p>
     </div>
+    <a href="{{ route('admin.licenses.guide') }}" class="dk-btn dk-btn-outline"><x-icon name="book"/>Panduan lisensi</a>
 </div>
 
 @if($products->total() === 0)
     <div class="dk-card dk-empty">
         <p class="dk-sub">Belum ada produk bertipe software.</p>
-        <p class="dk-hint">Ubah tipe produk menjadi "Software / Tool" di halaman edit produk, lalu lisensinya bisa dikelola di sini.</p>
+        <p class="dk-hint mb-4">Ubah tipe produk menjadi "Software / Tool" di halaman edit produk, lalu lisensinya bisa dikelola di sini.</p>
+        <a href="{{ route('admin.licenses.guide') }}" class="dk-btn dk-btn-primary"><x-icon name="book"/>Panduan lisensi</a>
     </div>
 @else
     <div class="dk-table">
