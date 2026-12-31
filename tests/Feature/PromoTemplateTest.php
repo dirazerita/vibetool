@@ -386,4 +386,27 @@ class PromoTemplateTest extends TestCase
         $this->assertStringContainsString('code: ALC', $out);
         $this->assertStringContainsString('?ref=ALC', $out);
     }
+
+    public function test_deleting_one_attachment_is_separate_from_saving_the_template(): void
+    {
+        $template = PromoTemplate::create([
+            'title' => 'Dengan lampiran', 'category' => 'member', 'body' => 'x', 'is_active' => true,
+        ]);
+        $media = $template->media()->create([
+            'type' => PromoTemplateMedia::TYPE_IMAGE,
+            'path' => 'promo-template-media/'.$template->id.'/test.jpg',
+            'original_name' => 'test.jpg',
+            'mime' => 'image/jpeg',
+            'size_bytes' => 1000,
+            'sort_order' => 1,
+        ]);
+
+        $response = $this->actingAs($this->makeAdmin())
+            ->get("/admin/promo-templates/{$template->id}/edit")
+            ->assertOk()
+            ->assertSee('form="hapus-media-'.$media->id.'"', false)
+            ->assertSee('id="hapus-media-'.$media->id.'"', false);
+
+        $this->assertNoNestedForms($response->getContent());
+    }
 }

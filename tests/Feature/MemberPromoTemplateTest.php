@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\Product;
 use App\Models\PromoTemplate;
+use App\Models\PromoTemplateMedia;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -306,5 +307,37 @@ class MemberPromoTemplateTest extends TestCase
 
         $response->assertOk();
         $response->assertSee('Approved Vendor Template');
+    }
+
+    public function test_deleting_one_attachment_is_separate_from_saving_the_template(): void
+    {
+        $vendor = $this->makeVendor();
+        $product = $this->makeProduct(['created_by_user_id' => $vendor->id]);
+        $template = PromoTemplate::create([
+            'title' => 'Dengan lampiran',
+            'category' => 'product',
+            'product_id' => $product->id,
+            'created_by_user_id' => $vendor->id,
+            'approval_status' => 'approved',
+            'body' => 'Body',
+            'is_active' => true,
+            'order' => 0,
+        ]);
+        $media = $template->media()->create([
+            'type' => PromoTemplateMedia::TYPE_IMAGE,
+            'path' => 'promo-template-media/'.$template->id.'/test.jpg',
+            'original_name' => 'test.jpg',
+            'mime' => 'image/jpeg',
+            'size_bytes' => 1000,
+            'sort_order' => 1,
+        ]);
+
+        $response = $this->actingAs($vendor)
+            ->get('/dashboard/promo-templates/'.$template->id.'/edit')
+            ->assertOk()
+            ->assertSee('form="hapus-media-'.$media->id.'"', false)
+            ->assertSee('id="hapus-media-'.$media->id.'"', false);
+
+        $this->assertNoNestedForms($response->getContent());
     }
 }

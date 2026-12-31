@@ -1,76 +1,48 @@
 @extends('layouts.admin')
-@section('title', 'Webhook Delivery #' . $delivery->id)
+@section('title', 'Webhook #' . $delivery->id)
 
 @section('content')
-<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:24px;">
+<div class="dk-head">
     <div>
-        <h1 class="text-2xl font-bold dk-heading">Webhook Delivery #{{ $delivery->id }}</h1>
-        <p class="dk-text-muted" style="font-size:14px; margin-top:4px;">
-            Event <code>{{ $delivery->event }}</code> untuk produk <strong>{{ $product->title }}</strong>.
-        </p>
+        <a href="{{ route('admin.products.webhook-deliveries', $product) }}" class="dk-back"><x-icon name="back"/>Riwayat Webhook</a>
+        <h1>Webhook #{{ $delivery->id }}</h1>
+        <p>{{ $delivery->event }} untuk {{ $product->title }}</p>
     </div>
-    <a href="{{ route('admin.products.webhook-deliveries', $product) }}" class="dk-btn dk-btn-outline">Kembali</a>
+    @if($delivery->result === 'failed')
+        <form method="POST" action="{{ route('admin.products.webhook-deliveries.retry', [$product, $delivery]) }}">
+            @csrf
+            <button type="submit" class="dk-btn dk-btn-primary">Kirim ulang</button>
+        </form>
+    @endif
 </div>
 
-@if(session('success'))<div class="dk-alert dk-alert-success mb-4">{{ session('success') }}</div>@endif
-@if(session('error'))<div class="dk-alert dk-alert-error mb-4">{{ session('error') }}</div>@endif
+<div class="dk-split dk-split--flip">
+    <section class="dk-card dk-pad">
+        <dl class="dk-rows">
+            <div><dt>Status</dt><dd>@include('admin.webhook-deliveries._result')</dd></div>
+            <div><dt>Percobaan</dt><dd>Ke-{{ $delivery->attempt }}</dd></div>
+            <div><dt>Dibuat</dt><dd>{{ $delivery->created_at?->format('d M Y H:i:s') }}</dd></div>
+            <div><dt>Dikirim</dt><dd>{{ $delivery->delivered_at?->format('d M Y H:i:s') ?? '-' }}</dd></div>
+        </dl>
+        <div class="dk-detail mt-5">
+            <div><h2>URL</h2><p>{{ $delivery->url }}</p></div>
+            <div><h2>Lisensi</h2><p>{{ $delivery->license?->key ?? '-' }}</p></div>
+            @if($delivery->error_message)<div><h2>Galat</h2><p class="dk-neg">{{ $delivery->error_message }}</p></div>@endif
+            @if($delivery->signature)<div><h2>Signature</h2><p>{{ $delivery->signature }}</p></div>@endif
+        </div>
+    </section>
 
-<div class="dk-card" style="padding:24px;">
-    <dl style="display:grid; grid-template-columns:max-content 1fr; gap:12px 24px;">
-        <dt class="dk-text-muted">Status</dt>
-        <dd>
-            @if($delivery->result === 'success')
-                <span class="dk-badge dk-badge-success">{{ $delivery->status_code }} OK</span>
-            @else
-                <span class="dk-badge dk-badge-danger">{{ $delivery->status_code ? $delivery->status_code.' FAIL' : 'ERROR' }}</span>
-            @endif
-        </dd>
-
-        <dt class="dk-text-muted">Attempt</dt>
-        <dd>#{{ $delivery->attempt }}</dd>
-
-        <dt class="dk-text-muted">URL</dt>
-        <dd><code>{{ $delivery->url }}</code></dd>
-
-        <dt class="dk-text-muted">License</dt>
-        <dd>{{ $delivery->license?->key ?? '—' }}</dd>
-
-        <dt class="dk-text-muted">Dibuat</dt>
-        <dd>{{ optional($delivery->created_at)->format('d M Y H:i:s') }}</dd>
-
-        <dt class="dk-text-muted">Dikirim</dt>
-        <dd>{{ optional($delivery->delivered_at)->format('d M Y H:i:s') ?? '—' }}</dd>
-
-        @if($delivery->signature)
-        <dt class="dk-text-muted">Signature</dt>
-        <dd><code style="word-break:break-all;">{{ $delivery->signature }}</code></dd>
+    <div class="dk-stack">
+        <section class="dk-card dk-pad">
+            <h2 class="dk-tile-title mb-4">Data yang dikirim</h2>
+            <pre class="dk-pre">{{ json_encode($delivery->payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+        </section>
+        @if($delivery->response_body)
+            <section class="dk-card dk-pad">
+                <h2 class="dk-tile-title mb-4">Jawaban server</h2>
+                <pre class="dk-pre">{{ $delivery->response_body }}</pre>
+            </section>
         @endif
-
-        @if($delivery->error_message)
-        <dt class="dk-text-muted">Error</dt>
-        <dd style="color:#fca5a5;">{{ $delivery->error_message }}</dd>
-        @endif
-    </dl>
+    </div>
 </div>
-
-<div class="dk-card" style="padding:24px; margin-top:16px;">
-    <h3 class="text-sm font-semibold dk-heading mb-2">Payload (request body)</h3>
-    <pre style="background:rgba(0,0,0,0.3); padding:12px; border-radius:6px; overflow-x:auto; font-size:12px;">{{ json_encode($delivery->payload, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
-</div>
-
-@if($delivery->response_body)
-<div class="dk-card" style="padding:24px; margin-top:16px;">
-    <h3 class="text-sm font-semibold dk-heading mb-2">Response body</h3>
-    <pre style="background:rgba(0,0,0,0.3); padding:12px; border-radius:6px; overflow-x:auto; font-size:12px;">{{ $delivery->response_body }}</pre>
-</div>
-@endif
-
-@if($delivery->result === 'failed')
-<div style="margin-top:24px;">
-    <form action="{{ route('admin.products.webhook-deliveries.retry', [$product, $delivery]) }}" method="POST">
-        @csrf
-        <button type="submit" class="dk-btn dk-btn-primary">Retry Delivery</button>
-    </form>
-</div>
-@endif
 @endsection

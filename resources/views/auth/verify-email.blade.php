@@ -1,31 +1,20 @@
-<x-guest-layout>
-    <div style="margin-bottom: 16px; font-size: 0.875rem; color: #94a3b8;">
-        {{ __('Thanks for signing up! Before getting started, could you verify your email address by clicking on the link we just emailed to you? If you didn\'t receive the email, we will gladly send you another.') }}
-    </div>
+<x-guest-layout title="Verifikasi Email">
+    <h1>Cek email Anda</h1>
+    <p class="vt-auth-lead">Klik link di email yang baru kami kirim untuk memverifikasi alamat email Anda. Belum menerimanya? Kirim ulang dari sini.</p>
 
     @if (session('status') == 'verification-link-sent')
-        <div style="margin-bottom: 16px; font-weight: 500; font-size: 0.875rem; color: #86efac;">
-            {{ __('A new verification link has been sent to the email address you provided during registration.') }}
+        <div class="vt-alert vt-alert-success" role="status" style="margin-bottom: 20px;">
+            Link verifikasi baru sudah dikirim ke email yang Anda pakai saat mendaftar.
         </div>
     @endif
 
-    <div style="margin-top: 16px; display: flex; align-items: center; justify-content: space-between;">
-        <form method="POST" action="{{ route('verification.send') }}">
-            @csrf
+    <form method="POST" action="{{ route('verification.send') }}">
+        @csrf
+        <x-primary-button class="vt-btn--lg vt-btn--block">Kirim ulang email verifikasi</x-primary-button>
+    </form>
 
-            <div>
-                <x-primary-button>
-                    {{ __('Resend Verification Email') }}
-                </x-primary-button>
-            </div>
-        </form>
-
-        <form method="POST" action="{{ route('logout') }}">
-            @csrf
-
-            <button type="submit" style="text-decoration: underline; font-size: 0.875rem; color: #94a3b8; background: none; border: none; cursor: pointer;">
-                {{ __('Log Out') }}
-            </button>
-        </form>
-    </div>
+    <form method="POST" action="{{ route('logout') }}" style="margin-top: 10px;">
+        @csrf
+        <button type="submit" class="vt-btn vt-btn--line vt-btn--block">Keluar</button>
+    </form>
 </x-guest-layout>

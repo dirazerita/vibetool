@@ -1,25 +1,20 @@
-<x-guest-layout>
-    <div style="margin-bottom: 16px; font-size: 0.875rem; color: #94a3b8;">
-        {{ __('Forgot your password? No problem. Just let us know your email address and we will email you a password reset link that will allow you to choose a new one.') }}
-    </div>
+<x-guest-layout title="Lupa Password">
+    <h1>Lupa password?</h1>
+    <p class="vt-auth-lead">Masukkan email akun Anda. Kami kirim link untuk membuat password baru.</p>
 
-    <!-- Session Status -->
     <x-auth-session-status class="mb-4" :status="session('status')" />
 
     <form method="POST" action="{{ route('password.email') }}">
         @csrf
 
-        <!-- Email Address -->
-        <div>
-            <x-input-label for="email" :value="__('Email')" />
-            <x-text-input id="email" class="block mt-1 w-full" type="email" name="email" :value="old('email')" required autofocus />
-            <x-input-error :messages="$errors->get('email')" class="mt-2" />
+        <div class="vt-field">
+            <x-input-label for="email" value="Email" />
+            <x-text-input id="email" type="email" name="email" :value="old('email')" required autofocus autocomplete="username" />
+            <x-input-error :messages="$errors->get('email')" />
         </div>
 
-        <div style="display: flex; align-items: center; justify-content: flex-end; margin-top: 16px;">
-            <x-primary-button>
-                {{ __('Email Password Reset Link') }}
-            </x-primary-button>
-        </div>
+        <x-primary-button class="vt-btn--lg vt-btn--block" style="margin-top: 22px;">Kirim link reset password</x-primary-button>
     </form>
+
+    <p class="vt-auth-foot">Sudah ingat? <a href="{{ route('login') }}" class="vt-a">Login</a></p>
 </x-guest-layout>

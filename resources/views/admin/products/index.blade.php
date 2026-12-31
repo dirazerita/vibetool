@@ -2,118 +2,60 @@
 @section('title', 'Kelola Produk')
 
 @section('content')
-<div class="flex justify-between items-center mb-6">
-    <h1 class="text-2xl font-bold dk-heading">Kelola Produk</h1>
-    <div class="flex gap-3">
-        @php $pendingCount = \App\Models\Product::where('approval_status', 'pending')->whereNotNull('created_by')->count(); @endphp
+@php
+    $pendingCount = \App\Models\Product::where('approval_status', 'pending')->whereNotNull('created_by')->count();
+    $types = ['software' => 'Software / Lisensi', 'free' => 'Produk Gratis'];
+    $approvals = ['pending' => ['Menunggu persetujuan', 'amber'], 'rejected' => ['Ditolak', 'red']];
+@endphp
+<div class="dk-head">
+    <div>
+        <h1>Kelola Produk</h1>
+        <p>{{ $products->total() }} produk di katalog.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
         @if($pendingCount > 0)
-            <a href="{{ route('admin.products.pending') }}" class="dk-btn dk-btn-warning">
-                <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                Menunggu Persetujuan ({{ $pendingCount }})
-            </a>
+            <a href="{{ route('admin.products.pending') }}" class="dk-btn dk-btn-warning"><x-icon name="clock"/>Menunggu Persetujuan ({{ $pendingCount }})</a>
         @endif
-        <a href="{{ route('admin.products.create') }}" class="dk-btn dk-btn-primary">Tambah Produk</a>
+        <a href="{{ route('admin.products.create') }}" class="dk-btn dk-btn-primary"><x-icon name="plus"/>Tambah Produk</a>
     </div>
 </div>
 
-<div class="dk-grid-3 gap-6" style="display:grid;grid-template-columns:repeat(3,1fr)">
-    @foreach($products as $product)
-        @php
-            $lp = $product->landingPage;
-            $cardImage = null;
-            if ($product->thumbnail) {
-                $cardImage = asset('storage/' . $product->thumbnail);
-            } elseif ($lp && $lp->hero_image) {
-                $cardImage = asset('storage/' . $lp->hero_image);
-            }
-        @endphp
-        <div class="dk-table hover:shadow-lg transition-shadow duration-200">
-            {{-- Thumbnail --}}
-            <div style="background:#151e2d; position:relative;aspect-ratio: 1 / 1;">
-                @if($cardImage)
-                    <img src="{{ $cardImage }}" alt="{{ $product->title }}" class="w-full h-full object-cover">
-                @else
-                    <div class="w-full h-full bg-gradient-to-br from-indigo-600 via-purple-600 to-indigo-800 flex items-center justify-center p-4">
-                        <span class="text-white text-base font-bold text-center leading-snug drop-shadow-md">{{ $product->title }}</span>
+@if($products->isEmpty())
+    <div class="dk-card dk-empty">Belum ada produk.</div>
+@else
+    <div class="dk-cards">
+        @foreach($products as $product)
+            @php
+                $lp = $product->landingPage;
+                $approval = $product->isMemberSubmitted() ? ($approvals[$product->approval_status] ?? null) : null;
+            @endphp
+            <x-product-card :product="$product">
+                <x-slot:badges>
+                    <span class="dk-badge {{ $product->is_active ? 'dk-badge--green' : 'dk-badge--red' }}">{{ $product->is_active ? 'Aktif' : 'Nonaktif' }}</span>
+                    @if($lp)<span class="dk-badge">Landing page {{ $lp->is_published ? 'published' : 'draft' }}</span>@endif
+                    @if($approval)<span class="dk-badge dk-badge--{{ $approval[1] }}">{{ $approval[0] }}</span>@endif
+                </x-slot>
+                <div>
+                    <p class="dk-price"><strong>{{ $product->isFree() ? 'GRATIS' : 'Rp ' . number_format($product->price, 0, ',', '.') }}</strong></p>
+                    <p class="dk-meta">{{ $types[$product->product_type] ?? 'Produk Digital' }}{{ $product->isMemberSubmitted() ? ', diupload member' : '' }}</p>
+                    @unless($product->isFree())
+                        <p class="dk-meta">Komisi {{ (float) $product->commission_percent }}% sudah beli, {{ (float) ($product->commission_percent_non_owner ?? $product->commission_percent) }}% belum beli</p>
+                    @endunless
+                </div>
+                <x-slot:actions>
+                    <a href="{{ route('admin.products.edit', $product) }}" class="dk-btn dk-btn-primary"><x-icon name="edit"/>Edit</a>
+                    <div class="grid grid-cols-3 gap-2">
+                        <a href="{{ route('admin.products.landing-page', $product) }}" class="dk-btn dk-btn-outline px-2">Landing</a>
+                        <a href="{{ route('product.show', $product->slug) }}" target="_blank" class="dk-btn dk-btn-outline px-2">Preview</a>
+                        <form method="POST" action="{{ route('admin.products.destroy', $product) }}" onsubmit="return confirm('Hapus produk ini?')">
+                            @csrf @method('DELETE')
+                            <button type="submit" class="dk-btn dk-btn-danger w-full px-2">Hapus</button>
+                        </form>
                     </div>
-                @endif
-
-                {{-- Badge status & landing page --}}
-                <div class="absolute top-2 left-2 flex flex-wrap gap-1.5">
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shadow-sm {{ $product->is_active ? '" style="background:#059669;color:#fff"' : '" style="background:#dc2626;color:#fff"' }}">
-                        {{ $product->is_active ? 'Aktif' : 'Nonaktif' }}
-                    </span>
-                    @if($lp)
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shadow-sm {{ $lp->is_published ? '" style="background:#3b82f6;color:#fff"' : '" style="background:#6b7280;color:#fff"' }}">
-                            {{ $lp->is_published ? 'Published' : 'Draft' }}
-                        </span>
-                    @endif
-                    @php
-                        $typeBadge = match($product->product_type) {
-                            'software' => ['Software / Lisensi', '#8b5cf6'],
-                            'free' => ['Produk Gratis', '#10b981'],
-                            default => ['Produk Digital', '#f59e0b'],
-                        };
-                    @endphp
-                    <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shadow-sm" style="background:{{ $typeBadge[1] }};color:#fff">
-                        {{ $typeBadge[0] }}
-                    </span>
-                    @if($product->isMemberSubmitted())
-                        @php
-                            $approvalBadge = match($product->approval_status) {
-                                'pending' => ['Pending', '#f59e0b'],
-                                'rejected' => ['Ditolak', '#ef4444'],
-                                default => ['', ''],
-                            };
-                        @endphp
-                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shadow-sm" style="background:#6366f1;color:#fff">Member</span>
-                        @if($approvalBadge[0])
-                            <span class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shadow-sm" style="background:{{ $approvalBadge[1] }};color:#fff">{{ $approvalBadge[0] }}</span>
-                        @endif
-                    @endif
-                </div>
-            </div>
-
-            {{-- Content --}}
-            <div class="p-4">
-                <h3 class="dk-heading" style="font-size:1.125rem; font-weight:700; overflow:hidden; text-overflow:ellipsis; white-space:nowrap">{{ $product->title }}</h3>
-                <p class="text-xs mb-" style="color:#64748b3">{{ $product->slug }}</p>
-
-                <div class="flex items-center justify-between mb-3">
-                    @if($product->isFree())
-                        <span style="font-size:1.125rem;font-weight:700;color:#10b981">GRATIS</span>
-                    @else
-                        <span style="font-size:1.125rem;font-weight:700;color:#6ee7b7">Rp {{ number_format($product->price, 0, ',', '.') }}</span>
-                    @endif
-                    <span class="text-xs" style="color:#64748b" title="Komisi sudah beli / belum beli">Komisi: {{ $product->commission_percent }}%&nbsp;|&nbsp;{{ $product->commission_percent_non_owner ?? $product->commission_percent }}%</span>
-                </div>
-
-                {{-- Action buttons --}}
-                <div class="flex flex-wrap gap-1.5 pt-2 dk-divider">
-                    <a href="{{ route('admin.products.edit', $product) }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors" style="color:#818cf8">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                        Edit
-                    </a>
-                    <a href="{{ route('admin.products.landing-page', $product) }}" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors" style="color:#6ee7b7">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                        Landing
-                    </a>
-                    <a href="{{ route('product.show', $product->slug) }}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors" style="color:#94a3b8">
-                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
-                        Preview
-                    </a>
-                    <form method="POST" action="{{ route('admin.products.destroy', $product) }}" onsubmit="return confirm('Hapus produk ini?')" class="inline">
-                        @csrf @method('DELETE')
-                        <button type="submit" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded text-xs font-medium transition-colors" style="color:#fca5a5">
-                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                            Hapus
-                        </button>
-                    </form>
-                </div>
-            </div>
-        </div>
-    @endforeach
-</div>
-
-<div class="mt-6">{{ $products->links() }}</div>
+                </x-slot>
+            </x-product-card>
+        @endforeach
+    </div>
+    <div class="mt-6">{{ $products->links() }}</div>
+@endif
 @endsection

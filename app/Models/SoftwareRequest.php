@@ -37,6 +37,16 @@ class SoftwareRequest extends Model
         self::STATUS_COMPLETED => '#8b5cf6',
     ];
 
+    /** Warna label status di tampilan: kelas dk-badge--{nada}. */
+    public const STATUS_TONES = [
+        self::STATUS_PENDING => 'amber',
+        self::STATUS_REVIEWING => 'blue',
+        self::STATUS_ACCEPTED => 'green',
+        self::STATUS_DECLINED => 'red',
+        self::STATUS_IN_DEVELOPMENT => 'violet',
+        self::STATUS_COMPLETED => 'green',
+    ];
+
     public const PLATFORMS = [
         'android' => 'Android',
         'ios' => 'iOS',
@@ -110,6 +120,11 @@ class SoftwareRequest extends Model
     public function statusColor(): string
     {
         return self::STATUS_COLORS[$this->status] ?? '#64748b';
+    }
+
+    public function statusTone(): string
+    {
+        return self::STATUS_TONES[$this->status] ?? 'amber';
     }
 
     public function platformLabels(): array

@@ -2,82 +2,102 @@
 @section('title', 'Proses Penarikan')
 
 @section('content')
-<h1 class="text-2xl font-bold dk-heading mb-6">Proses Penarikan</h1>
+@php
+    $rp = fn ($value) => 'Rp ' . number_format((float) $value, 0, ',', '.');
+    [$pending, $done] = $withdrawals->getCollection()->partition(fn ($withdrawal) => $withdrawal->status === 'pending');
+@endphp
+<div class="dk-head">
+    <div>
+        <h1>Proses Penarikan</h1>
+        <p>Transfer dulu ke rekening member, lalu setujui sambil melampirkan buktinya.</p>
+    </div>
+</div>
 
-@if(session('success'))
-    <div class="dk-alert-success">{{ session('success') }}</div>
-@endif
-@if(session('error'))
-    <div class="dk-alert-error">{{ session('error') }}</div>
-@endif
 @if($errors->any())
-    <div class="dk-alert-error">{{ $errors->first() }}</div>
+    <div class="dk-alert dk-alert-error" role="alert">{{ $errors->first() }}</div>
+@endif
+
+@if($pending->isNotEmpty())
+    <h2 class="dk-tile-title mb-4">Perlu diproses</h2>
+    <div class="dk-cards mb-8">
+        @foreach($pending as $withdrawal)
+            <article class="dk-card dk-pad dk-promo">
+                <div>
+                    <div class="dk-row-between">
+                        <p class="dk-sub">{{ $withdrawal->user->name ?? '-' }}</p>
+                        <p class="dk-meta">{{ $withdrawal->created_at->format('d M Y') }}</p>
+                    </div>
+                    <p class="dk-amount">{{ $rp($withdrawal->amount) }}</p>
+                </div>
+                <div class="dk-copy">
+                    <code>{{ $withdrawal->bank_name }} {{ $withdrawal->bank_account }}</code>
+                    <button type="button" class="dk-btn dk-btn-outline" data-copy="{{ $withdrawal->bank_account }}"><x-icon name="copy"/><span>Salin</span></button>
+                </div>
+                <form method="POST" action="{{ route('admin.withdrawals.approve', $withdrawal) }}" enctype="multipart/form-data">
+                    @csrf
+                    <label for="proof-{{ $withdrawal->id }}" class="dk-label">Bukti transfer <span class="dk-optional">(opsional)</span></label>
+                    <input type="file" name="transfer_proof" id="proof-{{ $withdrawal->id }}" accept="image/*" class="w-full dk-input">
+                    <button type="submit" class="dk-btn dk-btn-success w-full mt-3"><x-icon name="check"/>Setujui</button>
+                </form>
+                <details class="dk-fold">
+                    <summary class="dk-btn dk-btn-danger w-full">Tolak</summary>
+                    <form method="POST" action="{{ route('admin.withdrawals.reject', $withdrawal) }}">
+                        @csrf
+                        <label for="note-{{ $withdrawal->id }}" class="dk-label">Alasan penolakan <span class="dk-optional">(opsional)</span></label>
+                        <textarea name="note" id="note-{{ $withdrawal->id }}" rows="2" class="w-full dk-input" placeholder="Terlihat oleh member"></textarea>
+                        <button type="submit" class="dk-btn dk-btn-danger w-full mt-3">Tolak penarikan ini</button>
+                    </form>
+                </details>
+            </article>
+        @endforeach
+    </div>
 @endif
 
 <div class="dk-table">
-    <table class="min-w-full">
+    <div class="dk-card-head"><h2 class="dk-tile-title">Riwayat Penarikan</h2></div>
+    <table>
         <thead>
             <tr>
-                <th class="px-6 py-3 text-left text-xs font-medium uppercase" style="color:#94a3b8">Member</th>
-                <th class="px-6 py-3 text-left text-xs font-medium uppercase" style="color:#94a3b8">Jumlah</th>
-                <th class="px-6 py-3 text-left text-xs font-medium uppercase" style="color:#94a3b8">Bank</th>
-                <th class="px-6 py-3 text-left text-xs font-medium uppercase" style="color:#94a3b8">Status</th>
-                <th class="px-6 py-3 text-left text-xs font-medium uppercase" style="color:#94a3b8">Bukti Transfer</th>
-                <th class="px-6 py-3 text-left text-xs font-medium uppercase" style="color:#94a3b8">Tanggal</th>
-                <th class="px-6 py-3 text-left text-xs font-medium uppercase" style="color:#94a3b8">Aksi</th>
+                <th>Member</th>
+                <th>Tanggal</th>
+                <th class="text-right">Jumlah</th>
+                <th>Rekening</th>
+                <th>Status</th>
+                <th>Bukti Transfer</th>
             </tr>
         </thead>
         <tbody>
-            @forelse($withdrawals as $withdrawal)
+            @forelse($done as $withdrawal)
             <tr>
-                <td class="px-6 py-4 text-sm" style="color:#e2e8f0">{{ $withdrawal->user->name ?? '-' }}</td>
-                <td class="px-6 py-4 text-sm font-medium" style="color:#e2e8f0">Rp {{ number_format($withdrawal->amount, 0, ',', '.') }}</td>
-                <td class="px-6 py-4 text-sm" style="color:#94a3b8">{{ $withdrawal->bank_name }} - {{ $withdrawal->bank_account }}</td>
-                <td class="px-6 py-4">
-                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium
-                        {{ $withdrawal->status === 'approved' ? 'dk-badge" style="background:rgba(16,185,129,0.15);color:#6ee7b7"' : ($withdrawal->status === 'pending' ? 'dk-badge" style="background:rgba(234,179,8,0.15);color:#fde047"' : 'dk-badge" style="background:rgba(239,68,68,0.15);color:#fca5a5"') }}">
-                        {{ ucfirst($withdrawal->status) }}
-                    </span>
-                </td>
-                <td class="px-6 py-4 text-sm">
-                    @if($withdrawal->hasTransferProof())
-                        <a href="{{ $withdrawal->transferProofUrl() }}" target="_blank" class="inline-flex items-center gap-1 font-medium" style="color:#6ee7b7">
-                            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"></path></svg>
-                            Lihat
-                        </a>
-                    @else
-                        <span style="color:#4a5568">-</span>
-                    @endif
-                </td>
-                <td class="px-6 py-4 text-sm" style="color:#94a3b8">{{ $withdrawal->created_at->format('d M Y') }}</td>
-                <td class="px-6 py-4">
-                    @if($withdrawal->status === 'pending')
-                    <div class="flex flex-col gap-2" style="min-width:220px">
-                        <form method="POST" action="{{ route('admin.withdrawals.approve', $withdrawal) }}" enctype="multipart/form-data" class="flex flex-col gap-1.5">
-                            @csrf
-                            <input type="file" name="transfer_proof" accept="image/*" class="text-xs" style="color:#94a3b8">
-                            <button type="submit" class="text-sm font-medium text-left" style="color:#6ee7b7">Setujui + simpan bukti</button>
-                        </form>
-                        <form method="POST" action="{{ route('admin.withdrawals.reject', $withdrawal) }}" onsubmit="this.querySelector('[name=note]').value = prompt('Alasan penolakan (opsional):') || ''">
-                            @csrf
-                            <input type="hidden" name="note" value="">
-                            <button type="submit" class="text-sm font-medium text-left" style="color:#fca5a5">Tolak</button>
-                        </form>
+                <td class="dk-lead"><strong>{{ $withdrawal->user->name ?? '-' }}</strong></td>
+                <td class="dk-num dk-text">{{ $withdrawal->created_at->format('d M Y') }}</td>
+                <td class="dk-num text-right"><strong>{{ $rp($withdrawal->amount) }}</strong></td>
+                <td><div class="dk-cell"><span>{{ $withdrawal->bank_account }}</span><small>{{ $withdrawal->bank_name }}</small></div></td>
+                <td>
+                    <div class="dk-cell">
+                        <x-status of="withdrawal" :value="$withdrawal->status"/>
+                        @if($withdrawal->note)<small>{{ $withdrawal->note }}</small>@endif
                     </div>
-                    @elseif($withdrawal->status === 'approved')
-                        <form method="POST" action="{{ route('admin.withdrawals.upload-proof', $withdrawal) }}" enctype="multipart/form-data" class="flex flex-col gap-1.5" style="min-width:200px">
-                            @csrf
-                            <input type="file" name="transfer_proof" accept="image/*" class="text-xs" style="color:#94a3b8" required>
-                            <button type="submit" class="text-sm font-medium text-left" style="color:#818cf8">{{ $withdrawal->hasTransferProof() ? 'Ganti bukti transfer' : 'Upload bukti transfer' }}</button>
-                        </form>
+                </td>
+                <td>
+                    @if($withdrawal->status === 'approved')
+                        <div class="dk-row-actions">
+                            @if($withdrawal->hasTransferProof())
+                                <a href="{{ $withdrawal->transferProofUrl() }}" target="_blank" class="dk-act">Lihat Bukti</a>
+                            @endif
+                            <form method="POST" action="{{ route('admin.withdrawals.upload-proof', $withdrawal) }}" enctype="multipart/form-data">
+                                @csrf
+                                <label class="dk-act"><input type="file" name="transfer_proof" accept="image/*" class="sr-only" onchange="this.form.submit()" required><x-icon name="upload"/>{{ $withdrawal->hasTransferProof() ? 'Ganti' : 'Upload bukti' }}</label>
+                            </form>
+                        </div>
                     @else
-                        <span class="text-sm " style="color:#4a5568">-</span>
+                        <span class="dk-text-muted">-</span>
                     @endif
                 </td>
             </tr>
             @empty
             <tr>
-                <td colspan="7" class="px-6 py-8 text-center" style="color:#64748b">Belum ada permintaan penarikan.</td>
+                <td colspan="6" class="dk-empty">{{ $pending->isEmpty() ? 'Belum ada permintaan penarikan.' : 'Belum ada penarikan yang selesai diproses.' }}</td>
             </tr>
             @endforelse
         </tbody>

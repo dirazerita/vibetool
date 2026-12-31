@@ -1,27 +1,16 @@
-<x-guest-layout>
-    <div style="margin-bottom: 16px; font-size: 0.875rem; color: #94a3b8;">
-        {{ __('This is a secure area of the application. Please confirm your password before continuing.') }}
-    </div>
+<x-guest-layout title="Konfirmasi Password">
+    <h1>Konfirmasi password</h1>
+    <p class="vt-auth-lead">Bagian ini dilindungi. Masukkan password Anda untuk melanjutkan.</p>
 
     <form method="POST" action="{{ route('password.confirm') }}">
         @csrf
 
-        <!-- Password -->
-        <div>
-            <x-input-label for="password" :value="__('Password')" />
-
-            <x-text-input id="password" class="block mt-1 w-full"
-                            type="password"
-                            name="password"
-                            required autocomplete="current-password" />
-
-            <x-input-error :messages="$errors->get('password')" class="mt-2" />
+        <div class="vt-field">
+            <x-input-label for="password" value="Password" />
+            <x-text-input id="password" type="password" name="password" required autofocus autocomplete="current-password" />
+            <x-input-error :messages="$errors->get('password')" />
         </div>
 
-        <div style="display: flex; justify-content: flex-end; margin-top: 16px;">
-            <x-primary-button>
-                {{ __('Confirm') }}
-            </x-primary-button>
-        </div>
+        <x-primary-button class="vt-btn--lg vt-btn--block" style="margin-top: 22px;">Konfirmasi</x-primary-button>
     </form>
 </x-guest-layout>

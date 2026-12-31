@@ -162,4 +162,47 @@ class CouponCommissionAttributionTest extends TestCase
         $this->assertNull($order->affiliate_id);
         $this->assertNull($order->upline_id);
     }
+
+    public function test_coupon_total_on_checkout_matches_the_chosen_package(): void
+    {
+        $buyer = $this->makeMember();
+        $product = $this->makeProduct();
+        $package = $product->packages()->create([
+            'label' => '1 Tahun',
+            'duration_type' => '1_year',
+            'price' => 250000,
+            'sort_order' => 1,
+            'is_active' => true,
+        ]);
+        $coupon = Coupon::create([
+            'code' => 'PAKET-'.Str::upper(Str::random(4)),
+            'name' => 'Kupon Paket',
+            'discount_type' => 'percent',
+            'discount_value' => 10,
+            'min_purchase' => 0,
+            'is_active' => true,
+        ]);
+        $buyer->coupons()->attach($coupon->id);
+
+        // Diskon 10% dihitung dari harga paket (250.000), bukan harga dasar produk (100.000).
+        $this->actingAs($buyer)
+            ->postJson('/checkout/'.$product->slug.'/apply-coupon', [
+                'coupon_code' => $coupon->code,
+                'package_id' => $package->id,
+            ])
+            ->assertOk()
+            ->assertJson(['success' => true, 'discount' => 25000, 'final_price' => 225000]);
+
+        // Yang ditagihkan harus sama dengan yang ditampilkan.
+        $this->actingAs($buyer)
+            ->post('/checkout/'.$product->slug, [
+                'coupon_code' => $coupon->code,
+                'package_id' => $package->id,
+            ])
+            ->assertRedirect();
+
+        $order = Order::where('user_id', $buyer->id)->latest('id')->first();
+        $this->assertNotNull($order);
+        $this->assertEquals(225000, (int) $order->amount);
+    }
 }

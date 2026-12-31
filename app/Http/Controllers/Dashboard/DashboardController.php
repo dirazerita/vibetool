@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\User;
+use App\Support\WeeklySales;
 use Illuminate\Http\Request;
 
 class DashboardController extends Controller
@@ -22,6 +23,7 @@ class DashboardController extends Controller
         // upload produk, tambahkan juga penjualan produk milik mereka di luar downline
         // (dibeli orang lain yang bukan downline-nya).
         $totalOrders = $this->salesQuery($user)->count();
+        $weeklySales = WeeklySales::from($this->salesQuery($user));
 
         $welcomeModal = null;
         if ($request->session()->pull('show_welcome_modal', false)) {
@@ -60,7 +62,7 @@ class DashboardController extends Controller
             }
         }
 
-        return view('dashboard.index', compact('user', 'totalCommissions', 'pendingCommissions', 'totalDownlines', 'totalOrders', 'welcomeModal'));
+        return view('dashboard.index', compact('user', 'totalCommissions', 'pendingCommissions', 'totalDownlines', 'totalOrders', 'weeklySales', 'welcomeModal'));
     }
 
     /**

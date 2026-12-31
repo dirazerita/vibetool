@@ -1,79 +1,57 @@
 @extends('layouts.admin')
-@section('title', 'Webhook Deliveries — ' . $product->title)
+@section('title', 'Riwayat Webhook: ' . $product->title)
 
 @section('content')
-<div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:24px;">
+<div class="dk-head">
     <div>
-        <h1 class="text-2xl font-bold dk-heading">Webhook Deliveries</h1>
-        <p class="dk-text-muted" style="font-size:14px; margin-top:4px;">
-            Riwayat pengiriman webhook untuk produk <strong>{{ $product->title }}</strong>.
-            URL aktif: <code>{{ $product->webhook_url ?? '(belum di-set)' }}</code>
-        </p>
+        <a href="{{ route('admin.products.edit', $product) }}" class="dk-back"><x-icon name="back"/>{{ $product->title }}</a>
+        <h1>Riwayat Webhook</h1>
+        <p style="overflow-wrap: anywhere">{{ $product->webhook_url ? 'Dikirim ke ' . $product->webhook_url : 'URL webhook belum diisi di halaman edit produk.' }}</p>
     </div>
-    <a href="{{ route('admin.products.edit', $product) }}" class="dk-btn dk-btn-outline">Edit Produk</a>
 </div>
-
-@if(session('success'))<div class="dk-alert dk-alert-success mb-4">{{ session('success') }}</div>@endif
-@if(session('error'))<div class="dk-alert dk-alert-error mb-4">{{ session('error') }}</div>@endif
 
 @if($deliveries->isEmpty())
-    <div class="dk-card" style="padding:24px; text-align:center;">
-        <p class="dk-text-muted">Belum ada webhook yang dikirim. Webhook akan otomatis dikirim saat ada event <code>license.issued</code>, <code>license.revoked</code>, atau <code>license.renewed</code>.</p>
+    <div class="dk-card dk-empty">
+        <p class="dk-sub">Belum ada webhook yang dikirim.</p>
+        <p class="dk-hint">Webhook dikirim otomatis saat lisensi terbit (<code>license.issued</code>), dicabut (<code>license.revoked</code>), atau diperpanjang (<code>license.renewed</code>).</p>
     </div>
 @else
-<div class="dk-card" style="overflow-x:auto;">
-    <table class="w-full text-sm">
-        <thead>
-            <tr style="text-align:left; border-bottom:1px solid rgba(255,255,255,0.1);">
-                <th style="padding:12px;">#</th>
-                <th style="padding:12px;">Event</th>
-                <th style="padding:12px;">License</th>
-                <th style="padding:12px;">Status</th>
-                <th style="padding:12px;">Attempt</th>
-                <th style="padding:12px;">Dikirim</th>
-                <th style="padding:12px;"></th>
-            </tr>
-        </thead>
-        <tbody>
-        @foreach($deliveries as $d)
-            <tr style="border-bottom:1px solid rgba(255,255,255,0.05);">
-                <td style="padding:12px;">{{ $d->id }}</td>
-                <td style="padding:12px;"><code>{{ $d->event }}</code></td>
-                <td style="padding:12px;">
-                    @if($d->license)
-                        <code>{{ $d->license->key }}</code>
-                    @else
-                        <span class="dk-text-muted">—</span>
-                    @endif
-                </td>
-                <td style="padding:12px;">
-                    @if($d->result === 'success')
-                        <span class="dk-badge dk-badge-success">{{ $d->status_code }} OK</span>
-                    @else
-                        <span class="dk-badge dk-badge-danger">{{ $d->status_code ? $d->status_code.' FAIL' : 'ERROR' }}</span>
-                    @endif
-                </td>
-                <td style="padding:12px;">#{{ $d->attempt }}</td>
-                <td style="padding:12px;">
-                    <span class="dk-text-muted" style="font-size:12px;">
-                        {{ optional($d->delivered_at)->diffForHumans() ?? optional($d->created_at)->diffForHumans() }}
-                    </span>
-                </td>
-                <td style="padding:12px;">
-                    <a href="{{ route('admin.products.webhook-deliveries.show', [$product, $d]) }}" class="dk-btn dk-btn-outline text-xs">Detail</a>
-                    @if($d->result === 'failed')
-                        <form action="{{ route('admin.products.webhook-deliveries.retry', [$product, $d]) }}" method="POST" style="display:inline-block;">
-                            @csrf
-                            <button type="submit" class="dk-btn dk-btn-primary text-xs">Retry</button>
-                        </form>
-                    @endif
-                </td>
-            </tr>
-        @endforeach
-        </tbody>
-    </table>
-</div>
-
-<div style="margin-top:16px;">{{ $deliveries->links() }}</div>
+    <div class="dk-table">
+        <table>
+            <thead>
+                <tr>
+                    <th>Kiriman</th>
+                    <th>Lisensi</th>
+                    <th>Status</th>
+                    <th>Percobaan</th>
+                    <th>Waktu</th>
+                    <th>Aksi</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach($deliveries as $delivery)
+                <tr>
+                    <td class="dk-lead"><div class="dk-cell"><strong>{{ $delivery->event }}</strong><small>#{{ $delivery->id }}</small></div></td>
+                    <td class="{{ strlen($delivery->license->key ?? '') > 40 ? '' : 'dk-num' }}"><span class="dk-codebox">{{ $delivery->license->key ?? '-' }}</span></td>
+                    <td>@include('admin.webhook-deliveries._result')</td>
+                    <td>Ke-{{ $delivery->attempt }}</td>
+                    <td class="dk-num dk-text">{{ ($delivery->delivered_at ?? $delivery->created_at)?->format('d M Y H:i') }}</td>
+                    <td>
+                        <div class="dk-row-actions">
+                            <a href="{{ route('admin.products.webhook-deliveries.show', [$product, $delivery]) }}" class="dk-act">Detail</a>
+                            @if($delivery->result === 'failed')
+                                <form method="POST" action="{{ route('admin.products.webhook-deliveries.retry', [$product, $delivery]) }}">
+                                    @csrf
+                                    <button type="submit" class="dk-act dk-act--green">Kirim ulang</button>
+                                </form>
+                            @endif
+                        </div>
+                    </td>
+                </tr>
+                @endforeach
+            </tbody>
+        </table>
+    </div>
+    <div class="mt-4">{{ $deliveries->links() }}</div>
 @endif
 @endsection

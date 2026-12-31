@@ -108,7 +108,11 @@ class CheckoutController extends Controller
             return response()->json(['success' => false, 'message' => 'Kupon tidak berlaku untuk produk ini.']);
         }
 
-        if ($product->price < $coupon->min_purchase) {
+        // Produk berpaket: hitung dari harga paket yang dipilih, sama seperti di process().
+        $package = $product->activePackages()->find((int) $request->input('package_id'));
+        $basePrice = (float) ($package?->price ?? $product->price);
+
+        if ($basePrice < $coupon->min_purchase) {
             return response()->json([
                 'success' => false,
                 'message' => 'Minimal pembelian Rp '.number_format($coupon->min_purchase, 0, ',', '.').' untuk menggunakan kupon ini.',
@@ -130,8 +134,8 @@ class CheckoutController extends Controller
             }
         }
 
-        $discount = $coupon->calculateDiscount($product->price);
-        $finalPrice = $product->price - $discount;
+        $discount = $coupon->calculateDiscount($basePrice);
+        $finalPrice = $basePrice - $discount;
 
         return response()->json([
             'success' => true,

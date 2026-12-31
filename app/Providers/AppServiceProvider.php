@@ -7,6 +7,7 @@ use App\Models\Message;
 use App\Models\PromoTemplate;
 use App\Models\SoftwareRequest;
 use App\Observers\LicenseObserver;
+use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -20,6 +21,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         License::observe(LicenseObserver::class);
+
+        // Pesan kesalahan formulir (lang/id) dan waktu relatif seperti "2 jam yang lalu".
+        App::setLocale('id');
 
         View::composer(['layouts.dashboard', 'layouts.admin'], function ($view) {
             $user = auth()->user();

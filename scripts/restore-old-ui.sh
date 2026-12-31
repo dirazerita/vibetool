@@ -1,38 +1,25 @@
 #!/bin/bash
 # ============================================================
-# RESTORE OLD UI — mengembalikan tampilan lama (pre-glassmorphism)
+# RESTORE OLD UI: mengembalikan tampilan sebelum Bento Grid
 # ============================================================
-# UI lama disimpan di git tag: ui-v1-original
+# Tampilan sebelumnya (gelap, glassmorphism) disimpan di git tag: ui-v2-glassmorphism
+# Tampilan yang lebih lama lagi ada di tag ui-v1-original.
 #
 # Cara pakai (di komputer development):
 #   bash scripts/restore-old-ui.sh
-#   git push origin <branch>            # lalu merge & deploy seperti biasa
+#   npm run build
+# Setelah itu commit, push, unggah isi public/build, lalu deploy seperti biasa.
 #
-# Cara pakai (langsung di server, dari ~/vibetool-src):
-#   bash scripts/restore-old-ui.sh
-#   lalu jalankan ulang: bash ~/pull-vibetool.sh  TIDAK diperlukan —
-#   script ini hanya mengubah working tree lokal. Untuk produksi,
-#   commit hasil restore ke main lalu deploy normal via pull-vibetool.sh.
-#
-# Script ini HANYA menyentuh file UI yang diubah oleh redesign,
-# tidak menyentuh controller/route/fungsi apa pun.
+# Yang dikembalikan hanya tampilan: resources/views, resources/css, dan
+# tailwind.config.js. Controller, route, dan database tidak disentuh.
+# PERHATIAN: perubahan lain di tiga tempat itu setelah tag dibuat ikut hilang.
+# Termasuk perbaikan halaman edit template promo: di tampilan lama, menyimpan
+# template yang punya lampiran malah menghapus templatenya.
 set -e
+cd "$(dirname "$0")/.."
 
-TAG="ui-v1-original"
-
-# Daftar file UI yang diubah oleh redesign glassmorphism.
-UI_FILES=(
-    resources/views/layouts/public.blade.php
-    resources/views/layouts/dashboard.blade.php
-    resources/views/layouts/admin.blade.php
-    resources/views/layouts/guest.blade.php
-    resources/views/home.blade.php
-)
-
-# File BARU yang ditambahkan redesign (harus dihapus saat restore).
-NEW_FILES=(
-    resources/views/layouts/partials/dk-theme.blade.php
-)
+TAG="ui-v2-glassmorphism"
+UI_PATHS=(resources/views resources/css tailwind.config.js)
 
 echo "=== Restore UI lama dari tag: $TAG ==="
 
@@ -43,28 +30,33 @@ if ! git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
     exit 1
 fi
 
-echo ""
-echo "[1/3] Mengembalikan file UI lama..."
-git checkout "$TAG" -- "${UI_FILES[@]}"
-for f in "${UI_FILES[@]}"; do echo "  restored: $f"; done
+if [ -n "$(git status --porcelain -- "${UI_PATHS[@]}")" ]; then
+    echo "ERROR: ada perubahan tampilan yang belum di-commit. Commit atau batalkan dulu:"
+    git status --short -- "${UI_PATHS[@]}"
+    exit 1
+fi
 
 echo ""
-echo "[2/3] Menghapus file yang ditambahkan redesign..."
-for f in "${NEW_FILES[@]}"; do
-    if [ -f "$f" ]; then
-        git rm -q --ignore-unmatch "$f" 2>/dev/null || rm -f "$f"
-        echo "  removed : $f"
-    fi
+echo "[1/3] Menghapus file tampilan yang belum ada di $TAG..."
+git diff --name-only --no-renames --diff-filter=A "$TAG" HEAD -- "${UI_PATHS[@]}" | while read -r f; do
+    git rm -q -- "$f"
+    echo "  removed : $f"
 done
 
 echo ""
+echo "[2/3] Mengembalikan file tampilan lama..."
+git checkout "$TAG" -- "${UI_PATHS[@]}"
+git diff --cached --stat -- "${UI_PATHS[@]}" | tail -n 1
+
+echo ""
 echo "[3/3] Bersihkan cache view (jika artisan tersedia)..."
-php artisan view:clear 2>/dev/null || echo "  (lewati — artisan tidak tersedia di sini)"
+php artisan view:clear 2>/dev/null || echo "  (lewati, artisan tidak tersedia di sini)"
 
 echo ""
 echo "============================================"
 echo "SELESAI. UI lama sudah dipulihkan di working tree."
 echo "Langkah berikutnya:"
-echo "  git add -A && git commit -m 'revert: kembalikan UI lama (ui-v1-original)'"
-echo "  git push, merge ke main, lalu deploy: bash ~/pull-vibetool.sh"
+echo "  npm run build"
+echo "  git commit -m 'revert: kembalikan UI lama ($TAG)'"
+echo "  git push, unggah isi public/build ke server, lalu deploy: bash ~/pull-vibetool.sh"
 echo "============================================"

@@ -2,325 +2,263 @@
 @section('title', 'Pengaturan')
 
 @section('content')
-<h1 class="text-2xl font-bold dk-heading mb-6">Pengaturan</h1>
+@php
+    use App\Services\FalAiService;
 
-@if(session('success'))
-    <div class="dk-alert-success">
-        {{ session('success') }}
-    </div>
-@endif
-
-@if(session('error'))
-    <div class="dk-alert-error">
-        {{ session('error') }}
-    </div>
-@endif
-
-<div class="max-w-2xl">
-    <form method="POST" action="{{ route('admin.settings.update') }}" x-data="{ manualOn: {{ old('manual_payment_enabled', $manualPaymentEnabled) ? 'true' : 'false' }}, pakasirOn: {{ old('pakasir_enabled', $pakasirEnabled) ? 'true' : 'false' }}, telegramOn: {{ old('telegram_enabled', $telegramEnabled) ? 'true' : 'false' }} }">
-        @csrf @method('PUT')
-
-        <div class="dk-card" style="padding:24px mb-6">
-            <h2 class="text-lg font-semibold dk-heading mb-4">Aktivasi Member</h2>
-            <div>
-                <label for="whatsapp_admin" class="dk-label">Nomor WhatsApp Admin</label>
-                <input type="text" name="whatsapp_admin" id="whatsapp_admin" value="{{ old('whatsapp_admin', $whatsappAdmin) }}" placeholder="contoh 082312181216" class="w-full dk-input" required>
-                <p class="text-xs mt-1 dk-text-muted">Nomor ini digunakan member yang baru registrasi untuk meminta aktivasi akun. Format yang diterima: 08xxxx, 62xxxx, atau +62xxxx — akan dinormalisasi otomatis.</p>
-                @error('whatsapp_admin') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-            </div>
-        </div>
-
-        <div class="dk-card" style="padding:24px mb-6">
-            <h2 class="text-lg font-semibold dk-heading mb-4">Pembayaran Manual (Transfer Bank)</h2>
-
-            <label class="flex items-start gap-3 cursor-pointer">
-                <input type="checkbox" name="manual_payment_enabled" value="1" x-model="manualOn" class="dk-checkbox">
-                <span>
-                    <span class="block text-sm font-medium dk-heading">Aktifkan Pembayaran Manual</span>
-                    <span class="block text-xs dk-text-muted mt-0.5">Kalau diaktifkan, semua checkout akan menggunakan transfer bank manual (Xendit tidak dipakai). Member upload bukti transfer, admin verifikasi & tandai lunas dari menu Pesanan.</span>
-                </span>
-            </label>
-
-            <div x-show="manualOn" x-transition class="mt-6 space-y-4 dk-divider pt-6">
-                <div>
-                    <label for="manual_bank_name" class="dk-label">Nama Bank <span class="text-red-500">*</span></label>
-                    <input type="text" name="manual_bank_name" id="manual_bank_name" value="{{ old('manual_bank_name', $manualBankName) }}" placeholder="contoh: BCA / Mandiri / BRI" class="w-full dk-input">
-                    @error('manual_bank_name') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                <div>
-                    <label for="manual_bank_account" class="dk-label">Nomor Rekening <span class="text-red-500">*</span></label>
-                    <input type="text" name="manual_bank_account" id="manual_bank_account" value="{{ old('manual_bank_account', $manualBankAccount) }}" placeholder="contoh: 1234567890" class="w-full dk-input">
-                    @error('manual_bank_account') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                <div>
-                    <label for="manual_bank_holder" class="dk-label">Atas Nama <span class="text-red-500">*</span></label>
-                    <input type="text" name="manual_bank_holder" id="manual_bank_holder" value="{{ old('manual_bank_holder', $manualBankHolder) }}" placeholder="nama pemilik rekening" class="w-full dk-input">
-                    @error('manual_bank_holder') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                <div>
-                    <label for="manual_payment_note" class="dk-label">Catatan Tambahan (opsional)</label>
-                    <textarea name="manual_payment_note" id="manual_payment_note" rows="3" placeholder="Contoh: Mohon transfer sesuai nominal yang tertera & cantumkan ID pesanan di berita transfer." class="w-full dk-input">{{ old('manual_payment_note', $manualPaymentNote) }}</textarea>
-                    @error('manual_payment_note') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-            </div>
-        </div>
-
-        <div class="dk-card" style="padding:24px; margin-bottom:24px;">
-            <h2 class="text-lg font-semibold dk-heading mb-1">Pembayaran via Pakasir.com</h2>
-            <p class="text-xs dk-text-muted mb-4">Payment gateway QRIS & Virtual Account via <a href="https://pakasir.com" target="_blank" style="color:#818cf8">pakasir.com</a>. Kalau diaktifkan, checkout akan diarahkan ke halaman pembayaran Pakasir (Xendit tidak dipakai).</p>
-
-            <label class="flex items-start gap-3 cursor-pointer">
-                <input type="checkbox" name="pakasir_enabled" value="1" x-model="pakasirOn" class="dk-checkbox">
-                <span>
-                    <span class="block text-sm font-medium dk-heading">Aktifkan Pakasir.com</span>
-                    <span class="block text-xs dk-text-muted mt-0.5">Prioritas: Pembayaran Manual &gt; Pakasir &gt; Xendit. Kalau pembayaran manual juga aktif, manual tetap dipakai.</span>
-                </span>
-            </label>
-
-            <div x-show="pakasirOn" x-transition class="mt-6 space-y-4 dk-divider pt-6">
-                <div>
-                    <label for="pakasir_slug" class="dk-label">Slug Proyek <span class="text-red-500">*</span></label>
-                    <input type="text" name="pakasir_slug" id="pakasir_slug" value="{{ old('pakasir_slug', $pakasirSlug) }}" placeholder="contoh: vibetool" class="w-full dk-input">
-                    <p class="text-xs mt-1 dk-text-muted">Slug proyek Anda di Pakasir.com (lihat di halaman detail proyek).</p>
-                    @error('pakasir_slug') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                <div>
-                    <label for="pakasir_api_key" class="dk-label">API Key <span class="text-red-500">*</span></label>
-                    <input type="text" name="pakasir_api_key" id="pakasir_api_key" value="{{ old('pakasir_api_key', $pakasirApiKey) }}" placeholder="API Key dari proyek Pakasir Anda" class="w-full dk-input">
-                    <p class="text-xs mt-1 dk-text-muted">API Key proyek Anda di Pakasir.com (lihat di halaman detail proyek). Dibutuhkan untuk verifikasi webhook.</p>
-                    @error('pakasir_api_key') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                <div style="background:rgba(99,102,241,0.08); border:1px solid rgba(99,102,241,0.2); border-radius:8px; padding:12px 16px;">
-                    <p class="text-xs font-medium" style="color:#a5b4fc; margin-bottom:4px;">Webhook URL (isi di dashboard Pakasir):</p>
-                    <code class="text-xs" style="color:#e2e8f0; word-break:break-all;">{{ url('/webhook/pakasir') }}</code>
-                </div>
-            </div>
-        </div>
-
-        <div class="dk-card" style="padding:24px mb-6">
-            <h2 class="text-lg font-semibold dk-heading mb-1">Integrasi Telegram</h2>
-            <p class="text-xs dk-text-muted mb-4">Kirim notifikasi pesanan & member baru ke Telegram admin, plus aktivasi/tandai lunas langsung dari tombol di chat.</p>
-
-            <label class="flex items-start gap-3 cursor-pointer">
-                <input type="checkbox" name="telegram_enabled" value="1" x-model="telegramOn" class="dk-checkbox">
-                <span>
-                    <span class="block text-sm font-medium dk-heading">Aktifkan Notifikasi Telegram</span>
-                    <span class="block text-xs dk-text-muted mt-0.5">Notifikasi otomatis terkirim saat: member baru daftar, order manual baru dibuat, bukti transfer diupload.</span>
-                </span>
-            </label>
-
-            <div x-show="telegramOn" x-transition class="mt-6 space-y-4 dk-divider pt-6">
-                <div class="p-3 rounded-lg text-xs" style="background:rgba(59,130,246,0.1);border:1px solid rgba(59,130,246,0.3);color:#93c5fd space-y-1">
-                    <p class="font-semibold">Cara setup:</p>
-                    <ol class="list-decimal list-inside space-y-0.5">
-                        <li>Chat <a href="https://t.me/BotFather" target="_blank" class="underline font-medium">@BotFather</a> di Telegram → <code>/newbot</code> → simpan <b>Bot Token</b>.</li>
-                        <li>Buka bot baru kamu di Telegram → kirim <code>/start</code> sekali (supaya bot tahu chat ID kamu).</li>
-                        <li>Untuk dapat <b>Chat ID</b>: buka <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> di browser → cari <code>"chat":{"id": ...}</code>.</li>
-                        <li>Isi token + chat ID di bawah, klik <b>Simpan</b>, lalu klik <b>Tes Koneksi</b>.</li>
-                        <li>Klik <b>Pasang Webhook</b> supaya tombol aksi di chat (Aktifkan, Tandai Lunas, dll.) berfungsi. <b>Wajib HTTPS</b>.</li>
-                    </ol>
-                </div>
-
-                <div>
-                    <label for="telegram_bot_token" class="dk-label">Bot Token <span class="text-red-500">*</span></label>
-                    <input type="text" name="telegram_bot_token" id="telegram_bot_token" value="{{ old('telegram_bot_token', $telegramBotToken) }}" placeholder="contoh: 1234567890:AAH..." class="w-full dk-input font-mono text-sm dk-input" autocomplete="off">
-                    @error('telegram_bot_token') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                <div>
-                    <label for="telegram_chat_id" class="dk-label">Chat ID <span class="text-red-500">*</span></label>
-                    <input type="text" name="telegram_chat_id" id="telegram_chat_id" value="{{ old('telegram_chat_id', $telegramChatId) }}" placeholder="contoh: 123456789" class="w-full dk-input font-mono text-sm dk-input" autocomplete="off">
-                    <p class="text-xs mt-1 dk-text-muted">ID chat tujuan notifikasi (biasanya chat pribadi kamu dengan bot — angka bulat).</p>
-                    @error('telegram_chat_id') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-
-                @if($telegramWebhookUrl)
-                    <div>
-                        <label class="dk-label">URL Webhook</label>
-                        <input type="text" value="{{ $telegramWebhookUrl }}" readonly class="w-full dk-input font-mono text-xs">
-                        <p class="text-xs mt-1 dk-text-muted">URL ini dipakai bot Telegram untuk kirim callback saat tombol di chat ditekan. Pasang dengan tombol di bawah setelah simpan.</p>
-                    </div>
-                @endif
-            </div>
-        </div>
-
-        <style>[x-cloak]{display:none!important}</style>
-        <div class="dk-card" style="padding:24px; margin-bottom:24px;">
-            <h2 class="text-lg font-semibold dk-heading mb-1">AI Agent (FAL.AI)</h2>
-            <p class="text-xs dk-text-muted mb-4">Dipakai fitur "Buat Produk dengan AI" di halaman Tambah Produk: membaca link repo, membuat judul, deskripsi, thumbnail, dan landing page otomatis. Ambil API Key di <a href="https://fal.ai/dashboard/keys" target="_blank" style="color:#818cf8">fal.ai/dashboard/keys</a>.</p>
-            <div class="space-y-4">
-                <div x-data="falKeys()">
-                    <label class="dk-label">FAL API Keys <span class="text-xs dk-text-muted font-normal">— bisa lebih dari satu; pilih yang Aktif</span></label>
-                    <template x-for="(row, i) in rows" :key="row.id">
-                        <div class="mb-2">
-                            <div class="flex items-center gap-2">
-                                <input type="radio" name="fal_api_key_active" :value="i" x-model.number="active" title="Jadikan key aktif" style="accent-color:#6366f1; flex-shrink:0;">
-                                <input type="password" name="fal_api_keys[]" x-model="row.key" placeholder="key_id:key_secret" class="w-full dk-input" autocomplete="off">
-                                <button type="button" @click="check(i)" :disabled="row.checking"
-                                        class="px-3 py-2 rounded-lg text-sm" title="Cek saldo key ini"
-                                        style="border:1px solid #6366f1; color:#a5b4fc; background:rgba(99,102,241,.08); flex-shrink:0;"
-                                        x-text="row.checking ? '⏳' : '💰'"></button>
-                                <button type="button" @click="remove(i)"
-                                        class="px-3 py-2 rounded-lg text-sm" title="Hapus key ini"
-                                        style="border:1px solid #475569; color:#94a3b8; flex-shrink:0;">🗑</button>
-                            </div>
-                            <p class="text-xs mt-1" style="margin-left:26px;" x-show="row.result" x-cloak
-                               :style="row.error ? 'color:#f87171; margin-left:26px;' : 'color:#34d399; margin-left:26px;'"
-                               x-text="row.result"></p>
-                            <p class="text-xs mt-0.5 dk-text-muted" style="margin-left:26px;" x-show="i === active" x-cloak>
-                                Key aktif — dipakai duluan. Jika error/kehabisan saldo, agent otomatis pindah ke key berikutnya.
-                            </p>
-                        </div>
-                    </template>
-                    <button type="button" @click="add()"
-                            class="px-4 py-2 rounded-lg text-sm font-medium mt-1"
-                            style="border:1px dashed #6366f1; color:#a5b4fc;">➕ Add Key</button>
-                    <p class="text-xs mt-2 dk-text-muted">Kosongkan semua untuk menonaktifkan AI Agent. Jangan lupa klik <b>Simpan</b> setelah menambah/mengubah key.</p>
-                    @error('fal_api_keys') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                    @error('fal_api_keys.*') <p class="text-red-500 text-xs mt-1">{{ $message }}</p> @enderror
-                </div>
-                <script>
-                function falKeys() {
-                    const initial = @json($falApiKeys);
-                    const activeKey = @json($falApiKey);
-                    let nextId = 1;
-                    const mkRow = (k) => ({ id: nextId++, key: k, result: '', error: false, checking: false });
-                    return {
-                        rows: (initial.length ? initial : ['']).map(mkRow),
-                        active: Math.max(0, initial.indexOf(activeKey)),
-                        add() { this.rows.push(mkRow('')); },
-                        remove(i) {
-                            this.rows.splice(i, 1);
-                            if (!this.rows.length) this.add();
-                            if (this.active >= this.rows.length) this.active = 0;
-                        },
-                        async check(i) {
-                            const row = this.rows[i];
-                            if (!row.key.trim()) { row.error = true; row.result = 'Isi key dulu.'; return; }
-                            row.checking = true; row.error = false; row.result = 'Menghubungi FAL.AI…';
-                            try {
-                                const res = await fetch('{{ route('admin.ai-agent.balance') }}', {
-                                    method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        'Accept': 'application/json',
-                                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                                    },
-                                    body: JSON.stringify({ key: row.key }),
-                                });
-                                const data = await res.json().catch(() => ({}));
-                                if (!res.ok || !data.ok) throw new Error(data.message || ('Gagal (HTTP ' + res.status + ')'));
-                                row.result = 'Saldo: ' + data.formatted;
-                            } catch (e) {
-                                row.error = true;
-                                row.result = e.message;
-                            } finally {
-                                row.checking = false;
-                            }
-                        },
-                    };
-                }
-                </script>
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div x-data="falModelPicker('text', 'fal_llm_model')">
-                        <label for="fal_llm_model" class="dk-label">Model Teks (any-llm) <span class="text-xs dk-text-muted font-normal">— opsional</span></label>
-                        <div class="flex gap-2">
-                            <input type="text" name="fal_llm_model" id="fal_llm_model" value="{{ old('fal_llm_model', $falLlmModel) }}" placeholder="{{ \App\Services\FalAiService::DEFAULT_LLM_MODEL }}" class="w-full dk-input">
-                            <button type="button" @click="load()" :disabled="loading"
-                                    class="px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap"
-                                    style="border:1px solid #6366f1; color:#a5b4fc; background:rgba(99,102,241,.08); flex-shrink:0;"
-                                    x-text="loading ? '⏳' : '🔄 Load Model'"></button>
-                        </div>
-                        <select x-show="models.length" x-cloak class="w-full dk-input mt-2" @change="pick($event.target.value)">
-                            <option value="" x-text="'— pilih dari ' + models.length + ' model —'"></option>
-                            <template x-for="m in models" :key="m.id">
-                                <option :value="m.id" x-text="m.name === m.id ? m.id : (m.name + ' — ' + m.id)"></option>
-                            </template>
-                        </select>
-                        <p class="text-xs mt-1" style="color:#f87171;" x-show="error" x-cloak x-text="error"></p>
-                        <p class="text-xs mt-1 dk-text-muted">Kosongkan untuk pakai default.</p>
-                    </div>
-                    <div x-data="falModelPicker('image', 'fal_image_model')">
-                        <label for="fal_image_model" class="dk-label">Model Gambar <span class="text-xs dk-text-muted font-normal">— opsional</span></label>
-                        <div class="flex gap-2">
-                            <input type="text" name="fal_image_model" id="fal_image_model" value="{{ old('fal_image_model', $falImageModel) }}" placeholder="{{ \App\Services\FalAiService::DEFAULT_IMAGE_MODEL }}" class="w-full dk-input">
-                            <button type="button" @click="load()" :disabled="loading"
-                                    class="px-3 py-2 rounded-lg text-xs font-medium whitespace-nowrap"
-                                    style="border:1px solid #6366f1; color:#a5b4fc; background:rgba(99,102,241,.08); flex-shrink:0;"
-                                    x-text="loading ? '⏳' : '🔄 Load Model'"></button>
-                        </div>
-                        <select x-show="models.length" x-cloak class="w-full dk-input mt-2" @change="pick($event.target.value)">
-                            <option value="" x-text="'— pilih dari ' + models.length + ' model —'"></option>
-                            <template x-for="m in models" :key="m.id">
-                                <option :value="m.id" x-text="m.name === m.id ? m.id : (m.name + ' — ' + m.id)"></option>
-                            </template>
-                        </select>
-                        <p class="text-xs mt-1" style="color:#f87171;" x-show="error" x-cloak x-text="error"></p>
-                        <p class="text-xs mt-1 dk-text-muted">Kosongkan untuk pakai default (FLUX schnell). Untuk teks judul di gambar paling tajam: <code style="color:#a5b4fc;">fal-ai/ideogram/v3</code> atau <code style="color:#a5b4fc;">fal-ai/nano-banana-pro</code>.</p>
-                    </div>
-                </div>
-                <script>
-                function falModelPicker(type, inputId) {
-                    return {
-                        models: [],
-                        loading: false,
-                        error: null,
-                        async load() {
-                            this.loading = true;
-                            this.error = null;
-                            try {
-                                const res = await fetch('{{ route('admin.ai-agent.models') }}?type=' + type, {
-                                    headers: { 'Accept': 'application/json' },
-                                });
-                                const data = await res.json().catch(() => ({}));
-                                if (!res.ok || !data.ok) throw new Error(data.message || ('Gagal (HTTP ' + res.status + ')'));
-                                this.models = data.models;
-                            } catch (e) {
-                                this.error = e.message;
-                            } finally {
-                                this.loading = false;
-                            }
-                        },
-                        pick(id) {
-                            if (id) document.getElementById(inputId).value = id;
-                        },
-                    };
-                }
-                </script>
-            </div>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-3">
-            <button type="submit"
-                    class="dk-btn dk-btn-primary px-6 py-2.5 rounded-lg font-medium"
-                    style="background-color:#4f46e5; color:#fff;"
-                    onmouseover="this.style.backgroundColor='#4338ca'"
-                    onmouseout="this.style.backgroundColor='#4f46e5'">Simpan</button>
-        </div>
-    </form>
-
-    <div class="mt-6 flex flex-wrap items-center gap-3" x-data="{ telegramOn: {{ $telegramEnabled ? 'true' : 'false' }} }" x-show="telegramOn">
-        <form method="POST" action="{{ route('admin.settings.telegram.test') }}">
-            @csrf
-            <button type="submit"
-                    class="px-5 py-2 rounded-lg font-medium text-sm"
-                    class="dk-btn" style="background:linear-gradient(135deg,#0ea5e9,#6366f1); color:#fff;
-                    onmouseover="this.style.backgroundColor='#0284c7'"
-                    onmouseout="this.style.backgroundColor='#0ea5e9'">Tes Koneksi Telegram</button>
-        </form>
-        <form method="POST" action="{{ route('admin.settings.telegram.setup-webhook') }}">
-            @csrf
-            <button type="submit"
-                    class="px-5 py-2 rounded-lg font-medium text-sm"
-                    class="dk-btn dk-btn-success" style="
-                    onmouseover="this.style.backgroundColor='#15803d'"
-                    onmouseout="this.style.backgroundColor='#16a34a'">Pasang Webhook</button>
-        </form>
+    $on = fn ($field, $stored) => session()->hasOldInput() ? (bool) old($field) : (bool) $stored;
+    $checkout = $manualPaymentEnabled ? 'manual' : ($pakasirEnabled ? 'pakasir' : 'xendit');
+    $inUse = '<span class="dk-badge dk-badge--green">Dipakai saat checkout</span>';
+@endphp
+<div class="dk-head">
+    <div>
+        <h1>Pengaturan</h1>
+        <p>Pembayaran, notifikasi, dan AI Agent.@if($checkout === 'xendit') Checkout saat ini memakai Xendit, karena pembayaran manual dan Pakasir sama-sama mati.@endif</p>
     </div>
 </div>
+
+@if($errors->any())
+    <div class="dk-alert dk-alert-error" role="alert">
+        <ul class="list-disc pl-4">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul>
+    </div>
+@endif
+
+<form method="POST" action="{{ route('admin.settings.update') }}" x-data="{ manual: @js($on('manual_payment_enabled', $manualPaymentEnabled)), pakasir: @js($on('pakasir_enabled', $pakasirEnabled)), telegram: @js($on('telegram_enabled', $telegramEnabled)) }">
+    @csrf @method('PUT')
+
+    <div class="dk-twin">
+        <div class="dk-stack">
+            <section class="dk-card dk-pad">
+                <h2 class="dk-tile-title mb-4">Aktivasi Member</h2>
+                <label for="whatsapp_admin" class="dk-label">Nomor WhatsApp Admin</label>
+                <input type="tel" name="whatsapp_admin" id="whatsapp_admin" value="{{ old('whatsapp_admin', $whatsappAdmin) }}" placeholder="contoh: 082312181216" class="w-full dk-input" required>
+                <p class="dk-hint">Member baru menghubungi nomor ini untuk minta aktivasi akun. Boleh diawali 08, 62, atau +62.</p>
+                @error('whatsapp_admin') <p class="dk-err">{{ $message }}</p> @enderror
+            </section>
+
+            <section class="dk-card dk-pad">
+                <div class="dk-row-between mb-4">
+                    <h2 class="dk-tile-title">Transfer Bank Manual</h2>
+                    @if($checkout === 'manual'){!! $inUse !!}@endif
+                </div>
+                <label class="dk-check">
+                    <input type="checkbox" name="manual_payment_enabled" value="1" x-model="manual" class="dk-checkbox">
+                    <span>Aktifkan pembayaran manual<span class="dk-hint block mt-1 font-normal">Semua checkout memakai transfer bank. Member mengupload bukti, lalu admin menandai lunas dari menu Pesanan. Pakasir dan Xendit tidak dipakai.</span></span>
+                </label>
+                <div class="mt-6" x-show="manual" x-cloak>
+                    @foreach([
+                        'manual_bank_name' => ['Nama Bank', $manualBankName, 'contoh: BCA / Mandiri / BRI'],
+                        'manual_bank_account' => ['Nomor Rekening', $manualBankAccount, 'contoh: 1234567890'],
+                        'manual_bank_holder' => ['Atas Nama', $manualBankHolder, 'nama pemilik rekening'],
+                    ] as $field => [$label, $value, $example])
+                        <div class="dk-field">
+                            <label for="{{ $field }}" class="dk-label">{{ $label }}</label>
+                            <input type="text" name="{{ $field }}" id="{{ $field }}" value="{{ old($field, $value) }}" placeholder="{{ $example }}" class="w-full dk-input" :required="manual">
+                            @error($field) <p class="dk-err">{{ $message }}</p> @enderror
+                        </div>
+                    @endforeach
+                    <div class="dk-field">
+                        <label for="manual_payment_note" class="dk-label">Catatan Tambahan <span class="dk-optional">(opsional)</span></label>
+                        <textarea name="manual_payment_note" id="manual_payment_note" rows="3" placeholder="contoh: Mohon transfer sesuai nominal yang tertera dan cantumkan ID pesanan di berita transfer." class="w-full dk-input">{{ old('manual_payment_note', $manualPaymentNote) }}</textarea>
+                        @error('manual_payment_note') <p class="dk-err">{{ $message }}</p> @enderror
+                    </div>
+                </div>
+            </section>
+
+            <section class="dk-card dk-pad">
+                <div class="dk-row-between mb-4">
+                    <h2 class="dk-tile-title">Pakasir</h2>
+                    @if($checkout === 'pakasir'){!! $inUse !!}@endif
+                </div>
+                <label class="dk-check">
+                    <input type="checkbox" name="pakasir_enabled" value="1" x-model="pakasir" class="dk-checkbox">
+                    <span>Aktifkan Pakasir<span class="dk-hint block mt-1 font-normal">QRIS dan Virtual Account lewat pakasir.com. Menggantikan Xendit, tetapi tidak dipakai selama pembayaran manual aktif.</span></span>
+                </label>
+                <p class="dk-hint" x-show="manual && pakasir" x-cloak>Pembayaran manual masih aktif, jadi Pakasir belum dipakai.</p>
+                <div class="mt-6" x-show="pakasir" x-cloak>
+                    <div class="dk-field">
+                        <label for="pakasir_slug" class="dk-label">Slug Proyek</label>
+                        <input type="text" name="pakasir_slug" id="pakasir_slug" value="{{ old('pakasir_slug', $pakasirSlug) }}" placeholder="contoh: vibetool" class="w-full dk-input" :required="pakasir">
+                        @error('pakasir_slug') <p class="dk-err">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="dk-field">
+                        <label for="pakasir_api_key" class="dk-label">API Key</label>
+                        <input type="text" name="pakasir_api_key" id="pakasir_api_key" value="{{ old('pakasir_api_key', $pakasirApiKey) }}" class="w-full dk-input" autocomplete="off" spellcheck="false" :required="pakasir">
+                        <p class="dk-hint">Slug dan API Key ada di halaman detail proyek <a href="https://pakasir.com" target="_blank" rel="noopener" class="underline">pakasir.com</a>.</p>
+                        @error('pakasir_api_key') <p class="dk-err">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="dk-field">
+                        <p class="dk-label">Webhook URL</p>
+                        <div class="dk-copy">
+                            <code>{{ url('/webhook/pakasir') }}</code>
+                            <button type="button" class="dk-btn dk-btn-outline" data-copy="{{ url('/webhook/pakasir') }}"><x-icon name="copy"/><span>Salin</span></button>
+                        </div>
+                        <p class="dk-hint">Tempel di dashboard Pakasir supaya pesanan otomatis lunas.</p>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="dk-stack">
+            <section class="dk-card dk-pad">
+                <h2 class="dk-tile-title mb-4">Telegram</h2>
+                <label class="dk-check">
+                    <input type="checkbox" name="telegram_enabled" value="1" x-model="telegram" class="dk-checkbox">
+                    <span>Aktifkan notifikasi Telegram<span class="dk-hint block mt-1 font-normal">Kabar member baru, pesanan manual baru, dan bukti transfer. Aktivasi dan tandai lunas bisa langsung dari tombol di chat.</span></span>
+                </label>
+                <div class="mt-6" x-show="telegram" x-cloak>
+                    <details class="dk-fold mb-5">
+                        <summary class="dk-btn dk-btn-outline dk-btn-sm">Cara menyambungkan</summary>
+                        <ol class="dk-howto">
+                            <li>Chat <a href="https://t.me/BotFather" target="_blank" rel="noopener" class="underline">@BotFather</a> di Telegram, kirim <code>/newbot</code>, lalu simpan <b>Bot Token</b>.</li>
+                            <li>Buka bot barunya di Telegram dan kirim <code>/start</code> sekali.</li>
+                            <li>Untuk <b>Chat ID</b>, buka <code>https://api.telegram.org/bot&lt;TOKEN&gt;/getUpdates</code> di browser dan cari <code>"chat":{"id": ...}</code>.</li>
+                            <li>Isi token dan Chat ID di bawah, klik <b>Simpan</b>, lalu <b>Tes koneksi</b>.</li>
+                            <li>Klik <b>Pasang webhook</b> supaya tombol di chat berfungsi. Situs wajib HTTPS.</li>
+                        </ol>
+                    </details>
+                    <div class="dk-field">
+                        <label for="telegram_bot_token" class="dk-label">Bot Token</label>
+                        <input type="text" name="telegram_bot_token" id="telegram_bot_token" value="{{ old('telegram_bot_token', $telegramBotToken) }}" placeholder="contoh: 1234567890:AAH..." class="w-full dk-input" autocomplete="off" spellcheck="false" :required="telegram">
+                        @error('telegram_bot_token') <p class="dk-err">{{ $message }}</p> @enderror
+                    </div>
+                    <div class="dk-field">
+                        <label for="telegram_chat_id" class="dk-label">Chat ID</label>
+                        <input type="text" name="telegram_chat_id" id="telegram_chat_id" value="{{ old('telegram_chat_id', $telegramChatId) }}" placeholder="contoh: 123456789" class="w-full dk-input" autocomplete="off" :required="telegram">
+                        <p class="dk-hint">Tujuan notifikasi, biasanya chat pribadi Anda dengan bot.</p>
+                        @error('telegram_chat_id') <p class="dk-err">{{ $message }}</p> @enderror
+                    </div>
+                    @if($telegramWebhookUrl)
+                        <div class="dk-field">
+                            <p class="dk-label">URL Webhook</p>
+                            <div class="dk-copy">
+                                <code>{{ $telegramWebhookUrl }}</code>
+                                <button type="button" class="dk-btn dk-btn-outline" data-copy="{{ $telegramWebhookUrl }}"><x-icon name="copy"/><span>Salin</span></button>
+                            </div>
+                        </div>
+                    @endif
+                    @if($telegramEnabled)
+                        <div class="flex flex-wrap gap-2 mt-5">
+                            <button type="submit" form="telegram-test" class="dk-btn dk-btn-outline">Tes koneksi</button>
+                            <button type="submit" form="telegram-webhook" class="dk-btn dk-btn-outline">Pasang webhook</button>
+                        </div>
+                    @endif
+                </div>
+            </section>
+
+            <section class="dk-card dk-pad">
+                <h2 class="dk-tile-title">AI Agent</h2>
+                <p class="dk-hint mb-5">Untuk "Buat produk dengan AI Agent" di halaman Tambah Produk. Ambil API Key di <a href="https://fal.ai/dashboard/keys" target="_blank" rel="noopener" class="underline">fal.ai/dashboard/keys</a>. Kosongkan semuanya untuk mematikan AI Agent.</p>
+
+                <div class="dk-field" x-data="falKeys()">
+                    <p class="dk-label">API Key FAL.AI</p>
+                    <p class="dk-hint">Key yang dipilih dipakai duluan. Kalau gagal atau saldonya habis, agent pindah ke key berikutnya.</p>
+                    <div class="dk-keys">
+                        <template x-for="(row, i) in rows" :key="row.id">
+                            <div class="dk-inset p-4">
+                                <div class="flex items-center gap-3">
+                                    <input type="radio" name="fal_api_key_active" :value="i" x-model.number="active" :aria-label="'Pakai key ' + (i + 1) + ' lebih dulu'">
+                                    <input type="password" name="fal_api_keys[]" x-model="row.key" placeholder="key_id:key_secret" :aria-label="'API key ' + (i + 1)" class="flex-1 min-w-0 dk-input" autocomplete="new-password">
+                                </div>
+                                <div class="flex flex-wrap items-center gap-2 mt-3">
+                                    <button type="button" class="dk-act dk-act--white" @click="check(row)" :disabled="row.checking" x-text="row.checking ? 'Mengecek...' : 'Cek saldo'"></button>
+                                    <button type="button" class="dk-act dk-act--white dk-act--red" @click="remove(i)">Hapus</button>
+                                    <span class="dk-badge dk-badge--violet" x-show="i === active">Dipakai duluan</span>
+                                </div>
+                                <p class="dk-hint" :class="row.error ? 'dk-neg' : 'dk-pos'" x-show="row.result" x-text="row.result" role="status"></p>
+                            </div>
+                        </template>
+                    </div>
+                    <button type="button" class="dk-btn dk-btn-outline dk-btn-sm mt-3" @click="add()"><x-icon name="plus"/>Tambah key</button>
+                    @error('fal_api_keys') <p class="dk-err">{{ $message }}</p> @enderror
+                    @error('fal_api_keys.*') <p class="dk-err">{{ $message }}</p> @enderror
+                </div>
+
+                @foreach([
+                    'text' => ['fal_llm_model', 'Model Teks', $falLlmModel, FalAiService::DEFAULT_LLM_MODEL, ''],
+                    'image' => ['fal_image_model', 'Model Gambar', $falImageModel, FalAiService::DEFAULT_IMAGE_MODEL, 'Supaya teks judul di gambar paling tajam, pakai fal-ai/ideogram/v3 atau fal-ai/nano-banana-pro.'],
+                ] as $type => [$field, $label, $value, $default, $hint])
+                    <div class="dk-field" x-data="falModels(@js($type))">
+                        <label for="{{ $field }}" class="dk-label">{{ $label }} <span class="dk-optional">(opsional)</span></label>
+                        <div class="flex gap-2">
+                            <input type="text" name="{{ $field }}" id="{{ $field }}" value="{{ old($field, $value) }}" placeholder="{{ $default }}" class="flex-1 min-w-0 dk-input" x-ref="model" spellcheck="false">
+                            <button type="button" class="dk-btn dk-btn-outline" @click="load()" :disabled="loading" x-text="loading ? 'Memuat...' : 'Lihat model'"></button>
+                        </div>
+                        <select class="w-full dk-input mt-2" x-show="models.length" x-cloak @change="if ($event.target.value) $refs.model.value = $event.target.value" aria-label="Pilih {{ $label }}">
+                            <option value="" x-text="'Pilih dari ' + models.length + ' model'"></option>
+                            <template x-for="model in models" :key="model.id"><option :value="model.id" x-text="model.name === model.id ? model.id : model.name + ' (' + model.id + ')'"></option></template>
+                        </select>
+                        <p class="dk-err" x-show="error" x-cloak x-text="error"></p>
+                        <p class="dk-hint">Kosongkan untuk memakai {{ $default }}. {{ $hint }}</p>
+                        @error($field) <p class="dk-err">{{ $message }}</p> @enderror
+                    </div>
+                @endforeach
+            </section>
+        </div>
+    </div>
+
+    <div class="dk-savebar">
+        <button type="submit" class="dk-btn dk-btn-primary">Simpan Pengaturan</button>
+    </div>
+</form>
+<form method="POST" action="{{ route('admin.settings.telegram.test') }}" id="telegram-test">@csrf</form>
+<form method="POST" action="{{ route('admin.settings.telegram.setup-webhook') }}" id="telegram-webhook">@csrf</form>
+
+<script>
+/* Semua jawaban AI Agent berbentuk { ok, message, ... }. */
+async function askAgent(url, options = {}) {
+    const res = await fetch(url, { ...options, headers: { 'Accept': 'application/json', ...options.headers } });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.ok) throw new Error(data.message || 'Gagal (HTTP ' + res.status + ').');
+    return data;
+}
+function falKeys() {
+    const saved = @js($falApiKeys);
+    let nextId = 1;
+    const row = key => ({ id: nextId++, key, result: '', error: false, checking: false });
+    return {
+        rows: (saved.length ? saved : ['']).map(row),
+        active: Math.max(0, saved.indexOf(@js($falApiKey))),
+        add() { this.rows.push(row('')); },
+        remove(i) {
+            const activeId = this.rows[this.active]?.id;
+            this.rows.splice(i, 1);
+            if (!this.rows.length) this.add();
+            this.active = Math.max(0, this.rows.findIndex(other => other.id === activeId));
+        },
+        async check(row) {
+            row.error = false;
+            row.result = '';
+            row.checking = true;
+            try {
+                if (!row.key.trim()) throw new Error('Isi key dulu.');
+                const data = await askAgent(@js(route('admin.ai-agent.balance')), {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
+                    body: JSON.stringify({ key: row.key }),
+                });
+                row.result = 'Saldo: ' + data.formatted;
+            } catch (e) {
+                row.error = true;
+                row.result = e.message;
+            }
+            row.checking = false;
+        },
+    };
+}
+function falModels(type) {
+    return {
+        models: [], loading: false, error: '',
+        async load() {
+            this.loading = true;
+            this.error = '';
+            try {
+                this.models = (await askAgent(@js(route('admin.ai-agent.models')) + '?type=' + type)).models;
+            } catch (e) {
+                this.error = e.message;
+            }
+            this.loading = false;
+        },
+    };
+}
+</script>
 @endsection

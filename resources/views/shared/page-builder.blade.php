@@ -25,35 +25,70 @@
 @endphp
 
 <style>
-    .pb-wrap { display:grid; grid-template-columns:230px 1fr 300px; gap:14px; height:calc(100vh - 130px); min-height:520px; }
-    .pb-panel { overflow-y:auto; }
-    .pb-palette-item { display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid rgba(148,163,184,0.15); border-radius:10px; cursor:grab; background:rgba(148,163,184,0.04); transition:all .15s; font-size:13px; color:#cbd5e1; user-select:none; }
-    .pb-palette-item:hover { border-color:#6366f1; background:rgba(99,102,241,0.1); transform:translateX(2px); }
-    .pb-palette-item svg { width:17px; height:17px; color:#818cf8; flex-shrink:0; }
-    .pb-canvas { background:#0d1220; border:1px solid rgba(148,163,184,0.12); border-radius:14px; overflow-y:auto; padding:20px; }
-    .pb-page { margin:0 auto; background:#fff; border-radius:10px; overflow:hidden; box-shadow:0 10px 40px rgba(0,0,0,0.5); transition:max-width .3s ease; }
+    .pb-wrap { display:grid; grid-template-columns:240px minmax(0,1fr) 310px; gap:var(--vt-gap); height:calc(100vh - 142px); height:calc(100dvh - 142px); min-height:520px; }
+    .pb-panel { min-width:0; overflow-y:auto; }
+    .pb-side { padding:16px; }
+    .pb-side .dk-sub { margin-bottom:12px; font-size:15px; }
+    .pb-palette { display:grid; gap:6px; margin-bottom:20px; }
+    .pb-palette-item { display:flex; align-items:center; gap:11px; min-height:42px; padding:9px 12px; border-radius:13px; cursor:grab; background:var(--vt-inset); font-size:14px; font-weight:600; color:var(--vt-ink); user-select:none; transition:background-color .16s ease; }
+    .pb-palette-item:hover { background:var(--vt-inset-2); }
+    .pb-palette-item svg { display:block; width:19px; height:19px; flex-shrink:0; }
+    .pb-canvas { padding:20px; border-radius:var(--vt-r-tile); background:var(--vt-inset-2); }
+    .pb-page { margin:0 auto; background:var(--vt-surface); border-radius:16px; overflow:hidden; box-shadow:0 14px 40px -18px rgba(19,18,23,.35); transition:max-width .3s ease; }
+    .pb-none { margin:24px; padding:72px 24px; border:2px dashed var(--vt-line-2); border-radius:16px; text-align:center; font-size:14px; color:var(--vt-ink-2); }
     .pb-block-wrap { position:relative; }
-    .pb-block-wrap:hover { outline:2px dashed rgba(99,102,241,0.5); outline-offset:-2px; }
-    .pb-block-wrap.pb-selected { outline:2px solid #6366f1; outline-offset:-2px; }
-    .pb-block-tools { position:absolute; top:6px; right:6px; z-index:5; display:none; gap:4px; }
+    .pb-block-wrap:hover { outline:2px dashed var(--vt-violet-2); outline-offset:-2px; }
+    .pb-block-wrap.pb-selected { outline:3px solid var(--vt-violet); outline-offset:-3px; }
+    .pb-block-tools { position:absolute; top:10px; right:10px; z-index:5; display:none; gap:4px; }
     .pb-block-wrap:hover .pb-block-tools, .pb-block-wrap.pb-selected .pb-block-tools { display:flex; }
-    .pb-tool-btn { width:26px; height:26px; display:flex; align-items:center; justify-content:center; background:#1e293b; color:#e2e8f0; border:1px solid #334155; border-radius:6px; cursor:pointer; padding:0; }
-    .pb-tool-btn:hover { background:#4f46e5; border-color:#4f46e5; }
-    .pb-tool-btn svg { width:13px; height:13px; }
-    .pb-drop-line { height:4px; border-radius:2px; margin:2px 12px; background:transparent; transition:background .12s; }
-    .pb-drop-line.pb-active { background:#6366f1; box-shadow:0 0 10px rgba(99,102,241,0.8); }
-    .pb-field { margin-bottom:12px; }
-    .pb-field label { display:block; font-size:11px; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:#94a3b8; margin-bottom:4px; }
-    .pb-field input[type=text], .pb-field input[type=number], .pb-field input[type=url], .pb-field textarea, .pb-field select { width:100%; }
+    .pb-tool-btn { display:flex; align-items:center; justify-content:center; width:34px; height:34px; flex-shrink:0; padding:0; border:1px solid var(--vt-line); border-radius:10px; background:var(--vt-surface); color:var(--vt-ink); cursor:pointer; transition:background-color .16s ease, color .16s ease; }
+    .pb-tool-btn:hover { background:var(--vt-ink); color:#fff; }
+    .pb-tool-btn.dk-neg { color:var(--vt-red); }
+    .pb-tool-btn.dk-neg:hover { background:var(--vt-red); color:#fff; }
+    .pb-tool-btn svg { width:16px; height:16px; }
+    .pb-drop-line { height:4px; margin:2px 12px; border-radius:2px; background:transparent; transition:background .12s; }
+    .pb-drop-line.pb-active { background:var(--vt-violet); }
+    .pb-field { margin-bottom:16px; }
+    .pb-field label { display:block; margin-bottom:6px; font-size:13.5px; font-weight:600; line-height:1.4; color:var(--vt-ink); }
+    .pb-field input:not([type=color]), .pb-field textarea, .pb-field select { width:100%; }
+    .pb-field img { width:100%; margin-bottom:8px; border-radius:12px; }
+    .pb-side .dk-input { font-size:14.5px; }
     .pb-color-row { display:flex; align-items:center; gap:8px; }
-    .pb-color-row input[type=color] { width:34px; height:30px; border:1px solid #334155; border-radius:6px; background:#0f172a; padding:2px; cursor:pointer; }
-    .pb-item-card { border:1px solid rgba(148,163,184,0.15); border-radius:8px; padding:10px; margin-bottom:8px; background:rgba(148,163,184,0.04); }
-    .pb-toolbar { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px; }
-    .pb-view-toggle { display:flex; border:1px solid rgba(148,163,184,0.2); border-radius:10px; overflow:hidden; }
-    .pb-view-toggle button { padding:7px 14px; font-size:13px; background:transparent; color:#94a3b8; border:0; cursor:pointer; display:flex; align-items:center; gap:6px; }
-    .pb-view-toggle button.pb-on { background:linear-gradient(135deg,#4f46e5,#7c3aed); color:#fff; }
-    .pb-toast { position:fixed; bottom:24px; right:24px; z-index:100; padding:12px 20px; border-radius:12px; font-size:14px; font-weight:600; color:#fff; box-shadow:0 10px 30px rgba(0,0,0,0.4); }
-    @media (max-width:1024px) { .pb-wrap { grid-template-columns:200px 1fr; } .pb-settings { position:fixed; right:0; top:60px; bottom:0; width:300px; z-index:60; background:#0f1729; border-left:1px solid #1e2b3d; padding:16px; } }
+    .pb-color-row input[type=color] { width:44px; flex-shrink:0; }
+    .pb-color-row input[type=text] { flex:1; min-width:0; }
+    .pb-item-card { margin-bottom:8px; padding:10px; border-radius:14px; background:var(--vt-inset); }
+    .pb-item-card > div { display:flex; align-items:center; gap:6px; margin-bottom:6px; }
+    .pb-item-card .dk-input { min-width:0; }
+    .pb-item-card textarea { display:block; width:100%; }
+    .pb-toolbar { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:var(--vt-gap); }
+    .pb-toolbar .dk-back { margin:0; }
+    .pb-title { flex:1 1 180px; min-width:0; }
+    .pb-title h1 { overflow:hidden; font-size:20px; text-overflow:ellipsis; white-space:nowrap; }
+    .pb-view-toggle { display:flex; gap:3px; padding:4px; border:1px solid var(--vt-line); border-radius:14px; background:var(--vt-surface); }
+    .pb-view-toggle button { display:flex; align-items:center; gap:7px; min-height:34px; padding:6px 13px; border:0; border-radius:10px; background:transparent; color:var(--vt-ink-2); font:inherit; font-size:14px; font-weight:600; cursor:pointer; }
+    .pb-view-toggle button svg { width:16px; height:16px; }
+    .pb-view-toggle button.pb-on { background:var(--vt-ink); color:#fff; }
+    .pb-toast { position:fixed; right:24px; bottom:24px; z-index:100; max-width:calc(100vw - 32px); padding:14px 20px; border-radius:16px; font-size:15px; font-weight:600; color:#fff; box-shadow:var(--vt-shadow-pop); }
+    @media (max-width:1280px) {
+        .pb-wrap { grid-template-columns:220px minmax(0,1fr); }
+        .pb-settings { position:fixed; top:16px; right:16px; bottom:16px; z-index:45; width:320px; box-shadow:var(--vt-shadow-pop); }
+        .pb-settings.is-idle { display:none; }
+    }
+    @media (max-width:1100px) {
+        .pb-title { flex-basis:100%; }
+        .pb-view-toggle { margin-right:auto; }
+    }
+    @media (max-width:767px) {
+        .pb-wrap { display:block; height:auto; }
+        .pb-side + .pb-canvas { margin-top:var(--vt-gap); }
+        .pb-canvas { padding:8px; overflow:visible; }
+        .pb-page { border-radius:14px; }
+        .pb-palette { display:flex; margin:0 -16px 16px; padding:0 16px 4px; overflow-x:auto; scrollbar-width:none; }
+        .pb-palette-item { flex-shrink:0; }
+        .pb-settings { top:auto; right:8px; bottom:8px; left:8px; width:auto; max-height:58vh; }
+        .pb-side .dk-input { font-size:16px; }
+        .pb-toast { right:16px; bottom:16px; left:16px; }
+    }
 </style>
 
 {{-- CATATAN: jangan tambahkan x-init="init()" — Alpine otomatis memanggil
@@ -62,28 +97,23 @@
 <div x-data="pageBuilder()" @beforeunload.window="if (dirty) $event.preventDefault()">
 
     <div class="pb-toolbar">
-        <a href="{{ $backUrl }}" class="dk-btn dk-btn-outline" style="padding:7px 14px;">
-            <svg style="width:15px;height:15px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 19l-7-7m0 0l7-7m-7 7h18"></path></svg>
-            Kembali
-        </a>
-        <div style="min-width:0;">
-            <div class="dk-heading" style="font-weight:700; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">{{ $product->title }}</div>
-            <div class="dk-text-muted" style="font-size:11px;">Page Builder — drag blok dari kiri ke kanvas</div>
+        <div class="pb-title">
+            <a href="{{ $backUrl }}" class="dk-back"><x-icon name="back"/>Page Builder</a>
+            <h1>{{ $product->title }}</h1>
         </div>
-        <div style="flex:1;"></div>
-        <div class="pb-view-toggle">
-            <button type="button" :class="viewport === 'desktop' ? 'pb-on' : ''" @click="viewport = 'desktop'">
-                <svg style="width:14px;height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
+        <div class="pb-view-toggle" role="group" aria-label="Ukuran tampilan">
+            <button type="button" :class="viewport === 'desktop' ? 'pb-on' : ''" :aria-pressed="viewport === 'desktop'" @click="viewport = 'desktop'">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"></path></svg>
                 Desktop
             </button>
-            <button type="button" :class="viewport === 'mobile' ? 'pb-on' : ''" @click="viewport = 'mobile'">
-                <svg style="width:14px;height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
+            <button type="button" :class="viewport === 'mobile' ? 'pb-on' : ''" :aria-pressed="viewport === 'mobile'" @click="viewport = 'mobile'">
+                <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"></path></svg>
                 Mobile
             </button>
         </div>
-        <a href="{{ route('product.show', $product->slug) }}" target="_blank" rel="noopener" class="dk-btn dk-btn-outline" style="padding:7px 14px;">Lihat Halaman</a>
-        <button type="button" class="dk-btn dk-btn-outline" style="padding:7px 14px;" :disabled="saving" @click="save(false)">Simpan Draft</button>
-        <button type="button" class="dk-btn dk-btn-primary" style="padding:7px 18px;" :disabled="saving" @click="save(true)">
+        <a href="{{ route('product.show', $product->slug) }}" target="_blank" rel="noopener" class="dk-btn dk-btn-outline">Lihat Halaman</a>
+        <button type="button" class="dk-btn dk-btn-outline" :disabled="saving" @click="save(false)">Simpan Draft</button>
+        <button type="button" class="dk-btn dk-btn-primary" :disabled="saving" @click="save(true)">
             <span x-show="!saving">Simpan &amp; Publish</span>
             <span x-show="saving" x-cloak>Menyimpan...</span>
         </button>
@@ -91,40 +121,36 @@
 
     <div class="pb-wrap">
         {{-- ===== PALETTE ===== --}}
-        <div class="dk-card pb-panel" style="padding:14px;">
-            <div class="dk-text-muted" style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin-bottom:10px;">Blok — tarik ke kanvas</div>
-            <div style="display:flex; flex-direction:column; gap:7px;">
+        <div class="dk-card pb-panel pb-side">
+            <h2 class="dk-sub">Tarik atau klik blok</h2>
+            <div class="pb-palette">
                 <template x-for="b in palette" :key="b.type">
-                    <div class="pb-palette-item" draggable="true"
+                    <div class="pb-palette-item" draggable="true" role="button" tabindex="0"
                          @dragstart="dragNewType = b.type; dragIndex = null"
                          @dragend="dragNewType = null"
+                         @keydown.enter="addBlock(b.type)"
                          @click="addBlock(b.type)">
                         <span x-html="b.icon"></span>
                         <span x-text="b.label"></span>
                     </div>
                 </template>
             </div>
-            <div class="dk-divider" style="margin:14px 0;"></div>
-            <button type="button" class="dk-btn dk-btn-outline" style="width:100%; justify-content:center; padding:6px; font-size:12px;" @click="resetTemplate()">
-                <svg style="width:14px;height:14px;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
-                Reset ke Template Awal
-            </button>
-            <div class="dk-divider" style="margin:14px 0;"></div>
-            <div class="dk-text-muted" style="font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; margin-bottom:10px;">Pengaturan Halaman</div>
+            <h2 class="dk-sub">Pengaturan Halaman</h2>
             <div class="pb-field">
-                <label>Warna Aksen (tombol)</label>
+                <label for="pb-accent">Warna Aksen (tombol)</label>
                 <div class="pb-color-row">
-                    <input type="color" x-model="page.accent" @input="dirty = true">
-                    <input type="text" class="dk-input" x-model="page.accent" @input="dirty = true" style="flex:1; font-size:12px;">
+                    <input type="color" class="dk-input" x-model="page.accent" @input="dirty = true" aria-label="Pilih warna aksen">
+                    <input type="text" id="pb-accent" class="dk-input" x-model="page.accent" @input="dirty = true">
                 </div>
             </div>
             <div class="pb-field">
-                <label>Warna Latar Halaman</label>
+                <label for="pb-bg">Warna Latar Halaman</label>
                 <div class="pb-color-row">
-                    <input type="color" x-model="page.bg" @input="dirty = true">
-                    <input type="text" class="dk-input" x-model="page.bg" @input="dirty = true" style="flex:1; font-size:12px;">
+                    <input type="color" class="dk-input" x-model="page.bg" @input="dirty = true" aria-label="Pilih warna latar">
+                    <input type="text" id="pb-bg" class="dk-input" x-model="page.bg" @input="dirty = true">
                 </div>
             </div>
+            <button type="button" class="dk-btn dk-btn-soft w-full" @click="resetTemplate()">Reset ke Template Awal</button>
         </div>
 
         {{-- ===== CANVAS ===== --}}
@@ -132,11 +158,9 @@
             <div x-html="'<style>' + previewCss() + '</style>'"></div>
             <div class="pb-page" :style="'max-width:' + (viewport === 'mobile' ? '375px' : '900px') + '; background:' + page.bg + ';'">
                 <template x-if="blocks.length === 0">
-                    <div style="padding:80px 24px; text-align:center; color:#94a3b8; border:2px dashed #cbd5e1; margin:24px; border-radius:12px;"
-                         @dragover.prevent @drop.prevent="dropAtEnd()">
-                        <div style="font-size:40px; margin-bottom:8px;">🎨</div>
-                        <div style="font-weight:600; color:#475569;">Kanvas masih kosong</div>
-                        <div style="font-size:13px;">Tarik blok dari panel kiri ke sini, atau klik blok untuk menambahkan.</div>
+                    <div class="pb-none" @dragover.prevent @drop.prevent="dropAtEnd()">
+                        <p class="dk-sub">Kanvas masih kosong</p>
+                        <p>Tarik blok dari panel ke sini, atau klik blok untuk menambahkan.</p>
                     </div>
                 </template>
                 <template x-for="(block, i) in blocks" :key="block.id">
@@ -155,31 +179,28 @@
                                 <button type="button" class="pb-tool-btn" title="Naik" @click.stop="moveBlock(i, -1)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"></path></svg></button>
                                 <button type="button" class="pb-tool-btn" title="Turun" @click.stop="moveBlock(i, 1)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg></button>
                                 <button type="button" class="pb-tool-btn" title="Duplikat" @click.stop="duplicateBlock(i)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg></button>
-                                <button type="button" class="pb-tool-btn" title="Hapus" style="color:#f87171;" @click.stop="removeBlock(i)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
+                                <button type="button" class="pb-tool-btn dk-neg" title="Hapus" @click.stop="removeBlock(i)"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg></button>
                             </div>
                             <div x-html="renderBlock(block)"></div>
                         </div>
                     </div>
                 </template>
-                <div class="pb-drop-line" :class="dropTarget === blocks.length && blocks.length > 0 ? 'pb-active' : ''" style="height:16px;"
+                <div class="pb-drop-line" :class="dropTarget === blocks.length && blocks.length > 0 ? 'pb-active' : ''" style="height: 16px"
                      @dragover.prevent="dropTarget = blocks.length" @dragleave="dropTarget = null"
                      @drop.prevent="dropAtEnd()"></div>
             </div>
         </div>
 
         {{-- ===== SETTINGS ===== --}}
-        <div class="dk-card pb-panel pb-settings" style="padding:14px;">
+        <div class="dk-card pb-panel pb-side pb-settings" :class="selected === null || !blocks[selected] ? 'is-idle' : ''">
             <template x-if="selected === null || !blocks[selected]">
-                <div style="text-align:center; padding:40px 10px;" class="dk-text-muted">
-                    <svg style="width:34px; height:34px; margin:0 auto 10px; opacity:.4;" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                    <div style="font-size:13px;">Klik salah satu blok di kanvas untuk mengedit isinya.</div>
-                </div>
+                <p class="dk-empty">Klik salah satu blok di kanvas untuk mengedit isinya.</p>
             </template>
 
             <template x-if="selected !== null && blocks[selected]">
                 <div @input="dirty = true">
-                    <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:14px;">
-                        <span class="dk-heading" style="font-weight:700; font-size:14px;" x-text="labelFor(blocks[selected].type)"></span>
+                    <div class="dk-row-between mb-4">
+                        <h2 class="dk-tile-title" x-text="labelFor(blocks[selected].type)"></h2>
                         <button type="button" class="pb-tool-btn" title="Tutup" @click="selected = null"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                     </div>
 
@@ -189,11 +210,11 @@
                             <div class="pb-field"><label>Judul</label><textarea class="dk-input" rows="2" x-model="blocks[selected].d.title"></textarea></div>
                             <div class="pb-field"><label>Sub Judul</label><textarea class="dk-input" rows="2" x-model="blocks[selected].d.subtitle"></textarea></div>
                             <div class="pb-field"><label>Gambar (opsional)</label>
-                                <template x-if="blocks[selected].d.image"><img :src="blocks[selected].d.image" style="width:100%; border-radius:8px; margin-bottom:6px;"></template>
-                                <input type="file" accept="image/*" @change="uploadImage($event, blocks[selected].d, 'image')" class="dk-input" style="font-size:12px;">
+                                <template x-if="blocks[selected].d.image"><img :src="blocks[selected].d.image"></template>
+                                <input type="file" accept="image/*" @change="uploadImage($event, blocks[selected].d, 'image')" class="dk-input">
                             </div>
-                            <div class="pb-field"><label>Warna Latar 1</label><div class="pb-color-row"><input type="color" x-model="blocks[selected].d.bg1"><input type="text" class="dk-input" x-model="blocks[selected].d.bg1" style="flex:1;font-size:12px;"></div></div>
-                            <div class="pb-field"><label>Warna Latar 2</label><div class="pb-color-row"><input type="color" x-model="blocks[selected].d.bg2"><input type="text" class="dk-input" x-model="blocks[selected].d.bg2" style="flex:1;font-size:12px;"></div></div>
+                            <div class="pb-field"><label>Warna Latar 1</label><div class="pb-color-row"><input type="color" class="dk-input" x-model="blocks[selected].d.bg1"><input type="text" class="dk-input" x-model="blocks[selected].d.bg1"></div></div>
+                            <div class="pb-field"><label>Warna Latar 2</label><div class="pb-color-row"><input type="color" class="dk-input" x-model="blocks[selected].d.bg2"><input type="text" class="dk-input" x-model="blocks[selected].d.bg2"></div></div>
                             <div class="pb-field"><label>Teks Tombol (kosongkan utk sembunyi)</label><input type="text" class="dk-input" x-model="blocks[selected].d.btnText"></div>
                         </div>
                     </template>
@@ -206,7 +227,7 @@
                             <div class="pb-field"><label>Perataan</label>
                                 <select class="dk-input" x-model="blocks[selected].d.align"><option value="left">Kiri</option><option value="center">Tengah</option></select>
                             </div>
-                            <div class="pb-field"><label>Warna Latar</label><div class="pb-color-row"><input type="color" x-model="blocks[selected].d.bg"><input type="text" class="dk-input" x-model="blocks[selected].d.bg" style="flex:1;font-size:12px;"></div></div>
+                            <div class="pb-field"><label>Warna Latar</label><div class="pb-color-row"><input type="color" class="dk-input" x-model="blocks[selected].d.bg"><input type="text" class="dk-input" x-model="blocks[selected].d.bg"></div></div>
                         </div>
                     </template>
 
@@ -214,8 +235,8 @@
                     <template x-if="blocks[selected].type === 'image'">
                         <div>
                             <div class="pb-field"><label>Gambar</label>
-                                <template x-if="blocks[selected].d.url"><img :src="blocks[selected].d.url" style="width:100%; border-radius:8px; margin-bottom:6px;"></template>
-                                <input type="file" accept="image/*" @change="uploadImage($event, blocks[selected].d, 'url')" class="dk-input" style="font-size:12px;">
+                                <template x-if="blocks[selected].d.url"><img :src="blocks[selected].d.url"></template>
+                                <input type="file" accept="image/*" @change="uploadImage($event, blocks[selected].d, 'url')" class="dk-input">
                             </div>
                             <div class="pb-field"><label>Keterangan (opsional)</label><input type="text" class="dk-input" x-model="blocks[selected].d.caption"></div>
                         </div>
@@ -225,7 +246,7 @@
                     <template x-if="blocks[selected].type === 'video'">
                         <div>
                             <div class="pb-field"><label>URL YouTube</label><input type="url" class="dk-input" x-model="blocks[selected].d.url" placeholder="https://www.youtube.com/watch?v=..."></div>
-                            <p class="dk-text-muted" style="font-size:11px;">Mendukung youtube.com/watch, youtu.be, dan /embed.</p>
+                            <p class="dk-hint">Mendukung youtube.com/watch, youtu.be, dan /embed.</p>
                         </div>
                     </template>
 
@@ -233,18 +254,18 @@
                     <template x-if="blocks[selected].type === 'features'">
                         <div>
                             <div class="pb-field"><label>Judul Bagian</label><input type="text" class="dk-input" x-model="blocks[selected].d.heading"></div>
-                            <label style="font-size:11px; font-weight:600; text-transform:uppercase; color:#94a3b8;">Daftar Fitur</label>
+                            <p class="dk-label">Daftar Fitur</p>
                             <template x-for="(item, k) in blocks[selected].d.items" :key="k">
                                 <div class="pb-item-card">
-                                    <div style="display:flex; gap:6px; margin-bottom:6px;">
-                                        <input type="text" class="dk-input" x-model="item.icon" style="width:52px; text-align:center;" title="Emoji">
-                                        <input type="text" class="dk-input" x-model="item.title" style="flex:1;" placeholder="Judul fitur">
-                                        <button type="button" class="pb-tool-btn" style="color:#f87171;" @click="blocks[selected].d.items.splice(k,1); dirty = true;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                                    <div>
+                                        <input type="text" class="dk-input" x-model="item.icon" style="width: 52px; text-align: center" title="Emoji">
+                                        <input type="text" class="dk-input" x-model="item.title" style="flex: 1" placeholder="Judul fitur">
+                                        <button type="button" class="pb-tool-btn dk-neg" @click="blocks[selected].d.items.splice(k,1); dirty = true;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                                     </div>
-                                    <textarea class="dk-input" rows="2" x-model="item.text" placeholder="Deskripsi singkat" style="width:100%;"></textarea>
+                                    <textarea class="dk-input" rows="2" x-model="item.text" placeholder="Deskripsi singkat"></textarea>
                                 </div>
                             </template>
-                            <button type="button" class="dk-btn dk-btn-outline" style="width:100%; justify-content:center; padding:6px;" @click="blocks[selected].d.items.push({icon:'✨', title:'Fitur baru', text:''}); dirty = true;">+ Tambah Fitur</button>
+                            <button type="button" class="dk-btn dk-btn-soft w-full" @click="blocks[selected].d.items.push({icon:'✨', title:'Fitur baru', text:''}); dirty = true;">+ Tambah Fitur</button>
                         </div>
                     </template>
 
@@ -254,15 +275,15 @@
                             <div class="pb-field"><label>Judul Bagian</label><input type="text" class="dk-input" x-model="blocks[selected].d.heading"></div>
                             <template x-for="(item, k) in blocks[selected].d.items" :key="k">
                                 <div class="pb-item-card">
-                                    <div style="display:flex; gap:6px; margin-bottom:6px;">
-                                        <input type="text" class="dk-input" x-model="item.name" style="flex:1;" placeholder="Nama">
-                                        <select class="dk-input" x-model.number="item.rating" style="width:64px;"><option>5</option><option>4</option><option>3</option></select>
-                                        <button type="button" class="pb-tool-btn" style="color:#f87171;" @click="blocks[selected].d.items.splice(k,1); dirty = true;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                                    <div>
+                                        <input type="text" class="dk-input" x-model="item.name" style="flex: 1" placeholder="Nama">
+                                        <select class="dk-input" x-model.number="item.rating" style="width: 74px"><option>5</option><option>4</option><option>3</option></select>
+                                        <button type="button" class="pb-tool-btn dk-neg" @click="blocks[selected].d.items.splice(k,1); dirty = true;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                                     </div>
-                                    <textarea class="dk-input" rows="2" x-model="item.text" placeholder="Isi testimoni" style="width:100%;"></textarea>
+                                    <textarea class="dk-input" rows="2" x-model="item.text" placeholder="Isi testimoni"></textarea>
                                 </div>
                             </template>
-                            <button type="button" class="dk-btn dk-btn-outline" style="width:100%; justify-content:center; padding:6px;" @click="blocks[selected].d.items.push({name:'', rating:5, text:''}); dirty = true;">+ Tambah Testimoni</button>
+                            <button type="button" class="dk-btn dk-btn-soft w-full" @click="blocks[selected].d.items.push({name:'', rating:5, text:''}); dirty = true;">+ Tambah Testimoni</button>
                         </div>
                     </template>
 
@@ -272,14 +293,14 @@
                             <div class="pb-field"><label>Judul Bagian</label><input type="text" class="dk-input" x-model="blocks[selected].d.heading"></div>
                             <template x-for="(item, k) in blocks[selected].d.items" :key="k">
                                 <div class="pb-item-card">
-                                    <div style="display:flex; gap:6px; margin-bottom:6px;">
-                                        <input type="text" class="dk-input" x-model="item.q" style="flex:1;" placeholder="Pertanyaan">
-                                        <button type="button" class="pb-tool-btn" style="color:#f87171;" @click="blocks[selected].d.items.splice(k,1); dirty = true;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
+                                    <div>
+                                        <input type="text" class="dk-input" x-model="item.q" style="flex: 1" placeholder="Pertanyaan">
+                                        <button type="button" class="pb-tool-btn dk-neg" @click="blocks[selected].d.items.splice(k,1); dirty = true;"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
                                     </div>
-                                    <textarea class="dk-input" rows="2" x-model="item.a" placeholder="Jawaban" style="width:100%;"></textarea>
+                                    <textarea class="dk-input" rows="2" x-model="item.a" placeholder="Jawaban"></textarea>
                                 </div>
                             </template>
-                            <button type="button" class="dk-btn dk-btn-outline" style="width:100%; justify-content:center; padding:6px;" @click="blocks[selected].d.items.push({q:'', a:''}); dirty = true;">+ Tambah FAQ</button>
+                            <button type="button" class="dk-btn dk-btn-soft w-full" @click="blocks[selected].d.items.push({q:'', a:''}); dirty = true;">+ Tambah FAQ</button>
                         </div>
                     </template>
 
@@ -323,7 +344,7 @@
 
     {{-- Toast --}}
     <template x-if="toast">
-        <div class="pb-toast" :style="'background:' + (toastOk ? 'linear-gradient(135deg,#059669,#10b981)' : 'linear-gradient(135deg,#dc2626,#e11d48)')" x-text="toast"></div>
+        <div class="pb-toast" role="status" :style="'background:' + (toastOk ? 'var(--vt-green)' : 'var(--vt-red)')" x-text="toast"></div>
     </template>
 </div>
 
@@ -549,7 +570,7 @@ function pageBuilder() {
 .pb-btn-light { background:#fff !important; color:#1f2937; }
 .pb-sec { padding:clamp(28px,5vw,52px) 24px; max-width:820px; margin:0 auto; }
 .pb-sec h2 { font-size:clamp(1.3rem,3.5vw,1.8rem); font-weight:800; margin:0 0 18px; color:#111827; }
-.pb-body { font-size:1rem; color:#374151; white-space:normal; }
+.pb-body { font-size:1rem; color:#374151; white-space:normal; overflow-wrap:anywhere; }
 .pb-img { border-radius:12px; }
 .pb-caption { font-size:.85rem; color:#6b7280; margin-top:8px; }
 .pb-video { position:relative; padding-bottom:56.25%; height:0; border-radius:12px; overflow:hidden; box-shadow:0 10px 30px rgba(0,0,0,.15); }
