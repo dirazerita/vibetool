@@ -172,7 +172,7 @@ Canonical source-of-truth lives in the repo at `scripts/pull-vibetool.sh`. The s
    - `public/`, `public_html/` — handled separately in step 3
 3. `rsync` source `public/` → `~/domains/vibetool.id/public_html/`, EXCLUDING `build/` (Vite assets preserved) and `storage/` (Laravel storage symlink preserved)
 4. **Ensure `public_html/storage` symlink** points at `storage/app/public`. Idempotent: refreshes the symlink if it exists, creates it if missing, errors out if a real directory is in the way. See [Quirk #9](#9-public_htmlstorage-symlink-can-be-missing-after-fresh-deploys--restores).
-5. `composer install --no-dev --optimize-autoloader`
+5. `composer install --no-dev --optimize-autoloader --no-scripts`, then `php artisan package:discover` (Hostinger disables `proc_open`, so Composer cannot run its own scripts)
 6. `php artisan view:clear && route:clear && config:clear && cache:clear`, then `php artisan config:cache && route:cache && view:cache`
 
 **What the script does NOT do:**

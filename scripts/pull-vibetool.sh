@@ -98,7 +98,11 @@ echo ""
 echo "[5/6] Composer install (production deps only)..."
 cd "$APP"
 if [ -f composer.lock ]; then
-    composer install --no-dev --optimize-autoloader --no-interaction --no-progress
+    # Hostinger disables proc_open, which Composer needs to run the post-autoload-dump
+    # scripts from composer.json. Skip them and do the same two steps directly.
+    composer install --no-dev --optimize-autoloader --no-interaction --no-progress --no-scripts
+    rm -f bootstrap/cache/config.php bootstrap/cache/services.php bootstrap/cache/packages.php
+    php artisan package:discover
 else
     echo "composer.lock missing - skipping"
 fi
