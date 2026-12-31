@@ -254,7 +254,7 @@ Berikut contoh sederhana untuk berbagai stack klien.
 
 ```javascript
 async function validateAccess(email, password, productSlug) {
-  const res = await fetch('https://prodig.com/api/auth/validate-member', {
+  const res = await fetch('https://vibetool.id/api/auth/validate-member', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, product_slug: productSlug }),
@@ -288,7 +288,7 @@ import requests
 
 def validate_access(email: str, password: str, product_slug: str) -> dict:
     res = requests.post(
-        "https://prodig.com/api/auth/validate-member",
+        "https://vibetool.id/api/auth/validate-member",
         json={"email": email, "password": password, "product_slug": product_slug},
         timeout=10,
     )
@@ -319,7 +319,7 @@ public async Task<bool> ValidateAccess(string email, string password, string slu
         email = email, password = password, product_slug = slug,
     });
     var content = new StringContent(payload, Encoding.UTF8, "application/json");
-    var res = await client.PostAsync("https://prodig.com/api/auth/validate-member", content);
+    var res = await client.PostAsync("https://vibetool.id/api/auth/validate-member", content);
     var body = JsonSerializer.Deserialize<JsonElement>(await res.Content.ReadAsStringAsync());
     return body.GetProperty("valid").GetBoolean();
 }

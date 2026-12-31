@@ -4,6 +4,8 @@ Dokumen ini menjelaskan cara kerja sistem **lisensi software** di Vibetool — m
 
 > Sistem ini hanya aktif untuk produk dengan tipe **Software / Tool**. Produk bertipe **Digital (file/download)** tidak melalui flow lisensi.
 
+> Dokumen ini membahas cara kerja di dalam kode situs. Langkah untuk admin ada di `/admin/licenses/guide`, untuk penjual di `/dashboard/license-guide`, dan untuk developer software di [`docs/SOFTWARE_INTEGRATION.md`](docs/SOFTWARE_INTEGRATION.md) (tampil di `/docs/lisensi`).
+
 ---
 
 ## 1. Konsep Singkat
@@ -12,9 +14,9 @@ Dokumen ini menjelaskan cara kerja sistem **lisensi software** di Vibetool — m
 |---|---|
 | **Software Product** | Produk dengan `product_type = software`. Tiap order paid otomatis mendapat satu kunci lisensi. |
 | **License Key** | String unik per produk (format default `XXXX-XXXX-XXXX-XXXX`, huruf kapital). |
-| **License Duration** | Masa berlaku lisensi yang ditetapkan di level produk: `1_month`, `6_months`, `1_year`, atau `lifetime`. |
-| **Assigned License** | Lisensi yang sudah terikat ke `order_id` dan `user_id` (sudah diberikan ke member). |
-| **Available License** | Lisensi tanpa `order_id` — stok manual yang di-upload admin tapi belum dialokasikan. |
+| **License Duration** | Masa berlaku lisensi: `1_month`, `6_months`, `1_year`, atau `lifetime`. Ditetapkan di level produk, atau mengikuti paket harga yang dibeli. |
+| **Assigned License** | Lisensi yang sudah punya pemilik: terikat ke `order_id` dan `user_id` pembeli, atau hanya ke `user_id` kalau itu kunci untuk pembuat produknya. |
+| **Available License** | Lisensi tanpa `order_id` dan tanpa `user_id`, yaitu kunci yang ditempel admin lewat **Tambah Lisensi**. Tidak dibagikan ke pembeli dan ditolak API. |
 | **Lifetime License** | Lisensi dengan `expires_at = NULL`, tidak pernah kedaluwarsa. |
 
 ---
@@ -29,7 +31,7 @@ Tabel `licenses` (lihat `database/migrations/2024_01_12_000002_create_licenses_t
 | `product_id` | FK → `products.id` | Cascade on delete |
 | `key` | string | Kunci lisensi, unik per produk |
 | `extra_info` | text nullable | Instruksi aktivasi (mis. URL aktivasi, catatan ke member) |
-| `order_id` | FK → `orders.id` nullable | Null = stok tersedia, terisi = sudah dialokasikan |
+| `order_id` | FK → `orders.id` nullable | Order yang mendapat lisensi ini. Null untuk stok manual dan kunci pembuat produk |
 | `user_id` | FK → `users.id` nullable | Pemilik lisensi (terisi saat dialokasikan) |
 | `assigned_at` | timestamp nullable | Waktu lisensi dialokasikan ke order |
 | `expires_at` | timestamp nullable | Null = lifetime, isi = kedaluwarsa pada waktu tsb |
@@ -37,7 +39,7 @@ Tabel `licenses` (lihat `database/migrations/2024_01_12_000002_create_licenses_t
 
 Constraint: `UNIQUE(product_id, key)` dan index `(product_id, order_id)`.
 
-Tabel `products` punya kolom tambahan `license_duration` (default `lifetime`) yang menentukan masa berlaku lisensi otomatis untuk semua order produk tersebut.
+Tabel `products` punya kolom tambahan `license_duration` (default `lifetime`) yang menentukan masa berlaku lisensi otomatis. Kalau order memakai paket harga, durasi paketnya yang dipakai.
 
 ---
 
@@ -60,19 +62,20 @@ Tabel `products` punya kolom tambahan `license_duration` (default `lifetime`) ya
 
 Halaman: **Admin → Lisensi** (`/admin/licenses`)
 
-- Daftar berisi semua produk bertipe `software` dengan ringkasan: `Total Lisensi`, `Sudah Diberikan`, `Tersedia`, `Order Paid`, dan badge jumlah order paid yang belum dapat lisensi.
+- Daftar berisi semua produk bertipe `software` dengan jumlah lisensi, stok yang tersedia, order lunas, dan badge jumlah order lunas yang belum dapat lisensi.
 - Klik **Kelola** pada produk untuk masuk ke halaman detail (`/admin/licenses/{product}`).
 
 Di halaman detail, admin bisa:
 
 | Aksi | Endpoint | Deskripsi |
 |---|---|---|
-| **Tambah Lisensi (bulk)** | `POST /admin/licenses/{product}` | Paste 1 kunci per baris di textarea. Duplikat (kombinasi `product_id + key` yang sudah ada) dilewati otomatis. Bisa menambahkan `extra_info` (instruksi aktivasi) yang akan ikut tersimpan ke semua kunci di batch tsb. |
-| **Generate Lisensi untuk Order** | `POST /admin/licenses/assign-order/{order}` | Generate kunci unik otomatis dan dialokasikan langsung ke order paid yang belum punya lisensi. |
+| **Tambah Lisensi (bulk)** | `POST /admin/licenses/{product}` | Paste 1 kunci per baris di textarea. Duplikat (kombinasi `product_id + key` yang sudah ada) dilewati otomatis. Bisa menambahkan `extra_info` (instruksi aktivasi) yang akan ikut tersimpan ke semua kunci di batch tsb. Kunci ini hanya tersimpan sebagai stok: tidak dibagikan ke pembeli dan ditolak API. |
+| **Generate Lisensi untuk Order** | `POST /admin/licenses/assign-order/{order}` | Generate kunci unik otomatis dan dialokasikan langsung ke order paid yang belum punya lisensi. Masa berlakunya sama dengan alokasi otomatis (bagian 4), dihitung dari saat tombolnya diklik. |
 | **Edit Masa Berlaku** | `PUT /admin/licenses/{license}` | Ubah `expires_at` per lisensi. Mendukung preset (`1_month`, `6_months`, `1_year`, `lifetime`) atau `custom` dengan datetime manual. |
+| **Reset Device** | `POST /admin/licenses/{license}/reset-devices` | Lepas semua perangkat dari kunci itu. Satu perangkat saja: `DELETE /admin/licenses/{license}/devices/{device}`. |
 | **Hapus Lisensi** | `DELETE /admin/licenses/{license}` | Hapus permanen. |
 
-> Catatan: Format kunci yang di-generate otomatis adalah `XXXX-XXXX-XXXX-XXXX` (huruf kapital, alfanumerik). Lihat `LicenseController::generateUniqueLicenseKey()` dan `OrderPaymentService::generateUniqueLicenseKey()`. Sistem retry sampai mendapat kombinasi unik untuk `product_id` tsb.
+> Catatan: Format kunci yang di-generate otomatis adalah `XXXX-XXXX-XXXX-XXXX` (huruf kapital, alfanumerik). Lihat `OrderPaymentService::generateUniqueLicenseKey()`. Sistem retry sampai mendapat kombinasi unik untuk `product_id` tsb.
 
 ---
 
@@ -89,7 +92,7 @@ Di dalam `OrderPaymentService::markAsPaid()` (dijalankan dalam transaksi DB):
 2. Komisi affiliator & upline dihitung dan dimasukkan ke `commissions` + saldo user.
 3. `assignLicense($order)` dijalankan: **jika** `product_type === 'software'` **dan** order belum punya lisensi, maka:
    - Generate kunci unik via `generateUniqueLicenseKey($product->id)`.
-   - Hitung `expires_at` dari `product->license_duration`.
+   - Hitung `expires_at` dari durasi paket yang dibeli, atau `product->license_duration` kalau order-nya tanpa paket.
    - Buat baris baru di `licenses` dengan `order_id`, `user_id`, `assigned_at = now()`, `expires_at`.
 
 ```
@@ -100,6 +103,10 @@ Order paid
 ```
 
 > Untuk produk `digital` (bukan software), `assignLicense()` langsung return tanpa membuat lisensi.
+
+**Kunci untuk pembuat produk.** Saat produk software milik penjual disetujui, `assignLicenseToCreator()` membuat satu kunci tanpa order untuk pembuatnya, supaya ia bisa menguji software-nya. Kalau kunci itu belum ada, kunci dibuat saat produknya disimpan lagi.
+
+**Batalkan Lunas.** `OrderPaymentService::unmarkAsPaid()` menghapus lisensi order itu dan mengirim webhook `license.revoked`.
 
 ---
 
@@ -116,13 +123,16 @@ Yang ditampilkan:
   - **Instruksi Aktivasi** (`extra_info`) bila admin mengisinya
   - Tombol **Download / Buka Link Produk** (kalau produk punya `file_path` atau `file_url`)
   - Tombol **Detail Produk**
-- **Banner "Lisensi belum tersedia"** untuk order paid yang belum dialokasikan lisensi (mis. admin belum generate kunci, atau stok manual sedang habis).
+  - Tombol **Reset Perangkat** (kalau kuncinya sudah dipakai di perangkat)
+- **Banner "Lisensi belum tersedia"** untuk order paid yang belum dialokasikan lisensi. Ini terjadi kalau produknya terjual sebelum bertipe software; admin perlu klik **Generate Lisensi**.
 
 Member tidak perlu klaim — lisensi otomatis muncul di halaman ini setelah pembayaran dikonfirmasi.
 
 ---
 
 ## 6. Validasi Lisensi dari Software Pihak Pembeli
+
+Bagian ini ringkasan. Batas perangkat, paket multi-produk, webhook, dan contoh kode ada di [`docs/SOFTWARE_INTEGRATION.md`](docs/SOFTWARE_INTEGRATION.md).
 
 Endpoint publik untuk validasi kunci lisensi:
 
@@ -192,7 +202,7 @@ curl -X POST https://<host>/api/license/validate \
 ### Catatan Implementasi
 
 - Endpoint **tidak memerlukan autentikasi** — aman dipanggil dari aplikasi software end-user, namun jangan kirim informasi sensitif lewat URL.
-- Kunci yang masih berstatus *available* (`order_id IS NULL`) **tidak akan tervalidasi** — hanya kunci yang sudah terikat ke order yang dianggap valid.
+- Kunci yang masih berstatus *available* **ditolak**. Yang diterima hanya kunci yang terikat ke order dan kunci milik pembuat produknya.
 - `is_lifetime = true` berarti `expires_at` null dan lisensi tidak akan pernah kedaluwarsa.
 - Untuk lisensi expired, response **tetap menyertakan** detail lisensi sehingga aplikasi software bisa menampilkan tanggal kedaluwarsa dan info user.
 - Pertimbangkan untuk melakukan caching lokal di sisi aplikasi software (mis. simpan hasil validasi terakhir + tanggal expired) untuk mengurangi panggilan API berulang.
@@ -202,16 +212,12 @@ curl -X POST https://<host>/api/license/validate \
 ## 7. Status & State Machine Lisensi
 
 ```
-                    ┌─────────────────┐
-   admin tambah ──► │   AVAILABLE     │  order_id = NULL
-   stok manual      │  (stok bebas)   │  user_id  = NULL
-                    └────────┬────────┘
-                             │ admin assign / auto-assign
+   order lunas atau Generate Lisensi     produk penjual disetujui
+   order_id = <id>, user_id = pembeli    order_id = NULL, user_id = pembuat
+                  └──────────┬──────────────────────┘
                              ▼
                     ┌─────────────────┐
-                    │    ASSIGNED     │  order_id  = <id>
-                    │   (terpakai)    │  user_id   = <id>
-                    │                 │  assigned_at = now()
+                    │    ASSIGNED     │  assigned_at = now()
                     └────────┬────────┘
                              │
               ┌──────────────┴──────────────┐
@@ -227,9 +233,12 @@ curl -X POST https://<host>/api/license/validate \
      └─────────────────┘
 ```
 
+Stok yang ditempel lewat **Tambah Lisensi** berstatus AVAILABLE (`order_id` dan `user_id` kosong) dan tidak pernah berpindah ke ASSIGNED.
+
 Helper di model `App\Models\License`:
 
-- `isAssigned()` — `order_id !== null`
+- `isAssigned()` — `order_id !== null || user_id !== null`
+- `License::available()` — kunci tanpa `order_id` dan tanpa `user_id`
 - `isLifetime()` — `expires_at === null`
 - `isExpired()` — `expires_at !== null && expires_at->isPast()`
 
@@ -247,12 +256,17 @@ Helper di model `App\Models\License`:
 | POST | `/admin/licenses/assign-order/{order}` | Generate & alokasikan lisensi ke order paid |
 | PUT | `/admin/licenses/{license}` | Update masa berlaku lisensi |
 | DELETE | `/admin/licenses/{license}` | Hapus lisensi |
+| POST | `/admin/licenses/{license}/reset-devices` | Lepas semua perangkat dari satu lisensi |
+| DELETE | `/admin/licenses/{license}/devices/{device}` | Lepas satu perangkat |
+| GET | `/admin/licenses/guide` | Panduan memberi lisensi untuk admin |
 
 ### Member (auth + middleware `active`)
 
 | Method | URL | Aksi |
 |---|---|---|
 | GET | `/dashboard/licenses` | Daftar lisensi milik user + order pending |
+| POST | `/dashboard/licenses/{license}/reset-devices` | Pembeli melepas semua perangkat dari kuncinya |
+| GET | `/dashboard/license-guide` | Panduan memberi lisensi untuk penjual |
 
 ### Publik
 
@@ -274,7 +288,7 @@ A: Hapus lisensi via Admin → Lisensi → Hapus. Lalu klik **Generate Lisensi**
 A: Per-lisensi (kolom di tabel `licenses`). Saat admin add bulk via halaman lisensi, nilai `extra_info` di-apply ke semua kunci di batch tsb. Auto-generate (dari order paid) **tidak** mengisi `extra_info`.
 
 **T: Kalau `license_duration` produk diubah, apakah lisensi lama ikut berubah?**
-A: Tidak. `license_duration` hanya dipakai saat lisensi pertama kali dibuat untuk menghitung `expires_at`. Lisensi yang sudah ada bisa diperpanjang manual lewat Edit Masa Berlaku.
+A: Tidak. Durasi hanya dipakai saat lisensi pertama kali dibuat untuk menghitung `expires_at`. Lisensi yang sudah ada bisa diperpanjang manual lewat Edit Masa Berlaku.
 
 **T: Apakah validator publik bocor data user?**
 A: Endpoint mengembalikan `name` & `email` user pemilik lisensi. Jika privasi jadi concern, batasi/anonimkan field ini di `LicenseValidationController::formatLicense()`.
@@ -288,7 +302,8 @@ A: Endpoint mengembalikan `name` & `email` user pemilik lisensi. Jika privasi ja
 - Admin Controller: `app/Http/Controllers/Admin/LicenseController.php`
 - Member Controller: `app/Http/Controllers/Dashboard/LicenseController.php`
 - API Validator: `app/Http/Controllers/Api/LicenseValidationController.php`
-- Service alokasi otomatis: `app/Services/OrderPaymentService.php` (method `assignLicense`)
+- Service alokasi otomatis: `app/Services/OrderPaymentService.php` (method `assignLicense`, `assignLicenseToCreator`, `unmarkAsPaid`)
 - Routes: `routes/web.php`, `routes/api.php`
 - Views Admin: `resources/views/admin/licenses/index.blade.php`, `resources/views/admin/licenses/show.blade.php`
+- Views Panduan: `resources/views/shared/license-guide.blade.php`, `resources/views/shared/license-prompt.blade.php`
 - View Member: `resources/views/dashboard/licenses.blade.php`
