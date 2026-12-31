@@ -312,7 +312,7 @@ class MemberPromoTemplateTest extends TestCase
     public function test_deleting_one_attachment_is_separate_from_saving_the_template(): void
     {
         $vendor = $this->makeVendor();
-        $product = $this->makeProduct(['created_by_user_id' => $vendor->id]);
+        $product = $this->makeProduct(['created_by' => $vendor->id]);
         $template = PromoTemplate::create([
             'title' => 'Dengan lampiran',
             'category' => 'product',
