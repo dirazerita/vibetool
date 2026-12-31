@@ -38,7 +38,7 @@
 
 @section('content')
 <div class="vt-wrap">
-    <section class="vt-hero">
+    <section class="vt-hero {{ $heroImage ? 'vt-hero--peek' : '' }}">
         <a href="{{ route('home') }}#produk" class="vt-pill vt-pill--link"><x-icon name="back" /> Semua produk</a>
         <h1 class="vt-hero-title" style="font-family: '{{ $landingPage->hero_title_font ?? 'Poppins' }}', sans-serif; font-size: min({{ $landingPage->hero_title_size ?? '48px' }}, 9.4vw); color: {{ $landingPage->hero_title_color ?? '#ffffff' }};">{{ $landingPage->hero_title }}</h1>
         @if($landingPage->hero_subtitle)
@@ -48,8 +48,11 @@
             @include('product.partials.cta', ['class' => 'vt-btn--white vt-btn--lg'])
         </div>
         @if($heroImage)
-            <div class="vt-panel vt-panel--media">
-                <img src="{{ $heroImage }}" alt="{{ $landingPage->hero_title }}" fetchpriority="high" decoding="async">
+            <div class="vt-panel vt-panel--media vt-panel--peek">
+                <span class="vt-thumb">
+                    <img src="{{ $heroImage }}" alt="" class="vt-thumb-fill" aria-hidden="true">
+                    <img src="{{ $heroImage }}" alt="{{ $landingPage->hero_title }}" fetchpriority="high" decoding="async">
+                </span>
             </div>
         @elseif($thumbUrl)
             <div class="vt-panel vt-panel--media vt-panel--square">

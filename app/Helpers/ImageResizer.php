@@ -81,12 +81,13 @@ class ImageResizer
     }
 
     /**
-     * Resize & crop hero image to 1200x630 (16:9), save as JPEG 85%.
+     * Scale hero image down to max 1400x1400 without cropping, save as JPEG 85%.
+     * The product page shows it whole inside a wide frame.
      */
     public static function resizeHero(UploadedFile $file, string $directory = 'landing-pages'): string
     {
         $image = self::manager()->read($file->getPathname());
-        $image->cover(1200, 630);
+        $image->scaleDown(1400, 1400);
 
         $filename = uniqid('hero_') . '.jpg';
         $path = $directory . '/' . $filename;

@@ -576,6 +576,11 @@ html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 .vt-hero--side .vt-hero-title { margin: 56px 0 0; font-size: clamp(2rem, 4vw, 3.25rem); }
 .vt-hero--side .vt-hero-sub { margin: 18px 0 0; max-width: min(60ch, 100%); font-size: 17px; overflow-wrap: anywhere; }
 .vt-panel--square { max-width: 440px; }
+/* Gambar hero muncul dari tepi bawah hero. Gambar yang tidak mendatar tampil utuh di atas salinannya yang diburamkan. */
+.vt-hero--peek { padding-bottom: 0; }
+.vt-panel--peek { padding-bottom: 0; border-bottom: 0; border-radius: 22px 22px 0 0; }
+.vt-panel--peek .vt-thumb { aspect-ratio: 1200 / 630; border-radius: 14px 14px 0 0; }
+.vt-panel--peek .vt-thumb img { border-radius: 0; }
 .vt-shot { padding: 8px; }
 @media (min-width: 900px) { .vt-shot .vt-thumb { height: 100%; aspect-ratio: auto; } .vt-shot .vt-thumb img:not(.vt-thumb-fill) { position: absolute; inset: 0; } }
 @media (max-width: 767px) { .vt-hero--side { padding: 22px 20px 26px; } .vt-hero--side .vt-hero-title { margin-top: 34px; } }

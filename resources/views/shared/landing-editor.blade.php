@@ -51,7 +51,7 @@
                         <img src="{{ asset('storage/' . $lp->hero_image) }}" alt="Gambar hero saat ini" class="dk-wide-img mb-3">
                     @endif
                     <input type="file" name="hero_image" id="hero_image" accept="image/*" class="w-full dk-input">
-                    <p class="dk-hint">Maks 5MB. Gambar baru otomatis mengganti yang lama.</p>
+                    <p class="dk-hint">Maks 5MB, paling pas gambar mendatar (1200 x 630). Gambar baru otomatis mengganti yang lama.</p>
                     @if($lp?->hero_image)
                         <label class="dk-check mt-3"><input class="dk-checkbox" type="checkbox" name="remove_hero_image" value="1">Hapus gambar hero</label>
                     @endif
