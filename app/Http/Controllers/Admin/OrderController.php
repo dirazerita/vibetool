@@ -91,6 +91,10 @@ class OrderController extends Controller
             $message = 'Pesanan #' . $order->id . ' berhasil ditandai lunas dan member "' . $order->user->name . '" otomatis diaktifkan. Komisi sudah diproses.';
         }
 
+        if ($order->license()->exists()) {
+            $message .= ' Kunci lisensi sudah diberikan ke pembeli.';
+        }
+
         return back()->with('success', $message);
     }
 

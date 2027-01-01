@@ -338,8 +338,10 @@ class CheckoutController extends Controller
         return back()->with('error', $errorMessage);
     }
 
-    public function success(Order $order)
+    public function success(Request $request, Order $order)
     {
+        $this->authorizeOrderOwner($request, $order);
+
         return view('checkout-success', compact('order'));
     }
 

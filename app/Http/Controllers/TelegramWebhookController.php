@@ -103,7 +103,8 @@ class TelegramWebhookController extends Controller
                 }
                 $paymentService->markAsPaid($order);
                 $resultMessage = '✅ Pesanan #' . $order->id . ' lunas';
-                $appendToOriginal = "\n\n━━━━━━━━━━━━━\n<b>✅ Tandai Lunas via Telegram</b>\n<i>Komisi sudah diproses.</i>";
+                $licenseNote = $order->license()->exists() ? ' Kunci lisensi sudah diberikan ke pembeli.' : '';
+                $appendToOriginal = "\n\n━━━━━━━━━━━━━\n<b>✅ Tandai Lunas via Telegram</b>\n<i>Komisi sudah diproses.{$licenseNote}</i>";
                 break;
 
             case 'reject_order':

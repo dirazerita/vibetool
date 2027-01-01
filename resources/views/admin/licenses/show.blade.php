@@ -11,6 +11,7 @@
     <div>
         <a href="{{ route('admin.licenses') }}" class="dk-back"><x-icon name="back"/>Manajemen Lisensi</a>
         <h1>Lisensi: {{ $product->title }}</h1>
+        <p>Pembeli di website otomatis mendapat kunci begitu pesanannya lunas. Anda tidak perlu membuatkannya.</p>
     </div>
     <div class="flex flex-wrap gap-2">
         <a href="{{ route('admin.licenses.guide', ['produk' => $product->slug]) }}" class="dk-btn dk-btn-outline"><x-icon name="book"/>Panduan lisensi</a>
@@ -42,7 +43,7 @@
 @if($pendingOrders->isNotEmpty())
     <section class="dk-card dk-pad mb-4">
         <h2 class="dk-tile-title">Belum mendapat lisensi</h2>
-        <p class="dk-hint mb-4">Pesanan sudah lunas. Kuncinya dibuat otomatis dan langsung diberikan ke pembeli.</p>
+        <p class="dk-hint mb-4">Pesanan ini lunas sebelum produknya bertipe Software, atau kuncinya pernah dihapus. Klik Generate Lisensi, lalu kuncinya langsung masuk ke akun pembeli.</p>
         <div class="dk-cards">
             @foreach($pendingOrders as $order)
                 <div class="dk-inset p-4">
@@ -58,10 +59,39 @@
     </section>
 @endif
 
-<div class="dk-split mb-4">
+<div class="dk-split dk-split--flip mb-4">
+    <div class="dk-stack">
+        <section class="dk-card dk-pad">
+            <div class="dk-row-between mb-5">
+                <h2 class="dk-tile-title">Kunci pembeli website</h2>
+                <span class="dk-badge dk-badge--green">Otomatis</span>
+            </div>
+            <form method="POST" action="{{ route('admin.licenses.max-devices', $product) }}">
+                @csrf @method('PUT')
+                <label for="max_devices" class="dk-label">Jumlah PC per Lisensi</label>
+                <div class="flex items-center gap-2">
+                    <input type="number" name="max_devices" id="max_devices" min="1" max="100" value="{{ old('max_devices', $maxDevices) }}" class="flex-1 min-w-0 dk-input" required>
+                    <button type="submit" class="dk-btn dk-btn-outline">Simpan</button>
+                </div>
+                <p class="dk-hint">Berlaku juga untuk kunci yang sudah terjual, kecuali yang jumlah PC-nya diubah sendiri di daftar.</p>
+            </form>
+            <p class="dk-label mt-5">Masa Berlaku</p>
+            <p class="dk-hint mt-0">{{ $buyerDuration }}. Ubah di <a href="{{ route('admin.products.edit', $product) }}#license_duration" class="underline">Edit Produk</a>.</p>
+        </section>
+
+        <section class="dk-card dk-pad">
+            <p class="dk-label">Slug Produk</p>
+            <div class="dk-copy">
+                <code class="dk-key">{{ $product->slug }}</code>
+                <button type="button" class="dk-btn dk-btn-outline" data-copy="{{ $product->slug }}"><x-icon name="copy"/><span>Salin</span></button>
+            </div>
+            <p class="dk-hint">Kode yang ditulis di software untuk mengenali produk ini. Ubah di <a href="{{ route('admin.products.edit', $product) }}#slug" class="underline">Edit Produk</a>, cara memakainya ada di <a href="{{ route('admin.licenses.guide', ['produk' => $product->slug]) }}" class="underline">panduan lisensi</a>.</p>
+        </section>
+    </div>
+
     <section class="dk-card dk-pad h-full">
-        <h2 class="dk-tile-title">Buat Lisensi</h2>
-        <p class="dk-hint mb-5">Kuncinya dibuat otomatis dan langsung bisa dipakai di software. Cocok untuk pembeli di luar website, hadiah, atau uji coba.</p>
+        <h2 class="dk-tile-title">Buat Lisensi untuk Keperluan Lain</h2>
+        <p class="dk-hint mb-5">Misalnya untuk pembeli di luar website, hadiah, atau uji coba. Kuncinya dibuat otomatis dan langsung bisa dipakai di software.</p>
         <form method="POST" action="{{ route('admin.licenses.store', $product) }}" x-data="{ own: @js((bool) old('keys')) }">
             @csrf
             <div class="dk-grid-2">
@@ -101,33 +131,6 @@
             </div>
         </form>
     </section>
-
-    <div class="dk-stack">
-        <section class="dk-card dk-pad">
-            <h2 class="dk-tile-title">Kunci pembeli website</h2>
-            <p class="dk-hint mb-5">Dibuat otomatis begitu pesanan lunas, jadi tidak perlu dibuatkan di sini.</p>
-            <form method="POST" action="{{ route('admin.licenses.max-devices', $product) }}">
-                @csrf @method('PUT')
-                <label for="max_devices" class="dk-label">Jumlah PC per Lisensi</label>
-                <div class="flex items-center gap-2">
-                    <input type="number" name="max_devices" id="max_devices" min="1" max="100" value="{{ old('max_devices', $maxDevices) }}" class="flex-1 min-w-0 dk-input" required>
-                    <button type="submit" class="dk-btn dk-btn-outline">Simpan</button>
-                </div>
-                <p class="dk-hint">Berlaku juga untuk kunci yang sudah terjual, kecuali yang jumlah PC-nya diubah sendiri di daftar.</p>
-            </form>
-            <p class="dk-label mt-5">Masa Berlaku</p>
-            <p class="dk-hint mt-0">{{ $buyerDuration }}. Ubah di <a href="{{ route('admin.products.edit', $product) }}#license_duration" class="underline">Edit Produk</a>.</p>
-        </section>
-
-        <section class="dk-card dk-pad">
-            <p class="dk-label">Slug Produk</p>
-            <div class="dk-copy">
-                <code class="dk-key">{{ $product->slug }}</code>
-                <button type="button" class="dk-btn dk-btn-outline" data-copy="{{ $product->slug }}"><x-icon name="copy"/><span>Salin</span></button>
-            </div>
-            <p class="dk-hint">Kode yang ditulis di software untuk mengenali produk ini. Ubah di <a href="{{ route('admin.products.edit', $product) }}#slug" class="underline">Edit Produk</a>, cara memakainya ada di <a href="{{ route('admin.licenses.guide', ['produk' => $product->slug]) }}" class="underline">panduan lisensi</a>.</p>
-        </section>
-    </div>
 </div>
 
 <section class="dk-table">

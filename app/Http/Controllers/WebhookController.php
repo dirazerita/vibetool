@@ -13,8 +13,9 @@ class WebhookController extends Controller
 {
     public function xendit(Request $request, OrderPaymentService $paymentService)
     {
-        $webhookToken = config('services.xendit.webhook_token');
-        if ($webhookToken && $request->header('x-callback-token') !== $webhookToken) {
+        // Tanpa token, siapa pun bisa mengirim notifikasi palsu dan mendapat lisensi tanpa membayar.
+        $webhookToken = (string) config('services.xendit.webhook_token');
+        if ($webhookToken === '' || ! hash_equals($webhookToken, (string) $request->header('x-callback-token'))) {
             return response()->json(['message' => 'Invalid token'], 403);
         }
 
@@ -33,7 +34,7 @@ class WebhookController extends Controller
         }
 
         if ($status === 'PAID') {
-            $paymentService->markAsPaid($order);
+            $paymentService->confirmOnlinePayment($order);
         } elseif ($status === 'EXPIRED') {
             $paymentService->markAsExpired($order);
         }
@@ -56,7 +57,7 @@ class WebhookController extends Controller
         ]);
 
         $expectedSlug = Setting::get('pakasir_slug', '');
-        if ($expectedSlug !== '' && $project !== $expectedSlug) {
+        if ($expectedSlug === '' || $project !== $expectedSlug) {
             return response()->json(['message' => 'Invalid project'], 403);
         }
 
@@ -71,28 +72,19 @@ class WebhookController extends Controller
             return response()->json(['message' => 'Order not found'], 404);
         }
 
-        if ((int) $order->amount !== $amount) {
-            Log::warning('Pakasir webhook amount mismatch', [
-                'order_id' => $id,
-                'expected' => $order->amount,
-                'received' => $amount,
-            ]);
-        }
-
         if ($status === 'completed') {
-            $pakasir = new PakasirService();
-            $detail = $pakasir->verifyTransaction($orderId, $amount);
-            $verified = data_get($detail, 'transaction.status') === 'completed';
-
-            if ($verified) {
-                $paymentService->markAsPaid($order);
-            } else {
-                Log::warning('Pakasir webhook: verification failed, marking paid anyway', [
+            // Isi notifikasi bisa dipalsukan, jadi pesanan baru lunas kalau Pakasir sendiri membenarkannya.
+            if (! (new PakasirService())->hasReceivedPayment($order)) {
+                Log::warning('Pakasir webhook: pembayaran tidak terbukti, pesanan tetap menunggu', [
                     'order_id' => $id,
-                    'detail' => $detail,
+                    'expected' => $order->amount,
+                    'received' => $amount,
                 ]);
-                $paymentService->markAsPaid($order);
+
+                return response()->json(['message' => 'Payment not verified'], 422);
             }
+
+            $paymentService->confirmOnlinePayment($order);
         }
 
         return response()->json(['message' => 'OK']);

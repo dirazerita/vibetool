@@ -18,6 +18,13 @@ class OrderPaymentService
         }
 
         DB::transaction(function () use ($order) {
+            // Baris pesanannya dikunci, jadi klik ganda atau notifikasi ganda tidak membuat komisi dan lisensi dua kali.
+            if (Order::whereKey($order->id)->lockForUpdate()->value('status') === 'paid') {
+                $order->refresh();
+
+                return;
+            }
+
             $order->update([
                 'status' => 'paid',
                 'paid_at' => now(),
@@ -25,6 +32,19 @@ class OrderPaymentService
             $this->processCommissions($order);
             $this->assignLicense($order);
         });
+    }
+
+    /**
+     * Pembayaran online sudah diterima. Sama seperti "Tandai Lunas" oleh admin: pembeli yang
+     * akunnya belum aktif ikut diaktifkan, supaya bisa membuka Lisensi Saya.
+     */
+    public function confirmOnlinePayment(Order $order): void
+    {
+        if ($order->user && $order->user->status !== 'active') {
+            $order->user->update(['status' => 'active']);
+        }
+
+        $this->markAsPaid($order);
     }
 
     public function markAsExpired(Order $order): void
@@ -318,7 +338,7 @@ class OrderPaymentService
             return;
         }
 
-        if ($order->license) {
+        if ($order->license()->exists()) {
             return;
         }
 

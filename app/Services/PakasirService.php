@@ -2,6 +2,7 @@
 
 namespace App\Services;
 
+use App\Models\Order;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -27,6 +28,14 @@ class PakasirService
         return $url;
     }
 
+    /** Ditanyakan langsung ke Pakasir, dengan jumlah yang memang harus dibayar. */
+    public function hasReceivedPayment(Order $order): bool
+    {
+        $detail = $this->verifyTransaction('ORDER-'.$order->id, (int) $order->amount);
+
+        return data_get($detail, 'transaction.status') === 'completed';
+    }
+
     public function verifyTransaction(string $orderId, int $amount): ?array
     {
         $slug = Setting::get('pakasir_slug', '');
@@ -38,7 +47,7 @@ class PakasirService
         }
 
         try {
-            $response = Http::timeout(15)->get('https://app.pakasir.com/api/transactiondetail', [
+            $response = Http::timeout(15)->retry(2, 1000, throw: false)->get('https://app.pakasir.com/api/transactiondetail', [
                 'project' => $slug,
                 'amount' => $amount,
                 'order_id' => $orderId,

@@ -93,7 +93,7 @@
                         @if($order->status === 'pending' && $isManual)
                             @unless($proof)<span class="dk-badge dk-badge--amber">Belum upload bukti</span>@endunless
                             <form method="POST" action="{{ route('admin.orders.mark-paid', $order->id) }}"
-                                  data-confirm="Tandai pesanan #{{ $order->id }} sebagai lunas? {{ $memberInactive ? 'Member "' . $order->user->name . '" sekaligus akan diaktifkan. ' : '' }}Komisi affiliator dan upline akan dicairkan.">
+                                  data-confirm="Tandai pesanan #{{ $order->id }} sebagai lunas? {{ $memberInactive ? 'Member "' . $order->user->name . '" sekaligus akan diaktifkan. ' : '' }}Komisi affiliator dan upline akan dicairkan.{{ $order->product?->isSoftware() ? ' Pembeli langsung mendapat kunci lisensi.' : '' }}">
                                 @csrf
                                 <button type="submit" class="dk-btn dk-btn-success dk-btn-sm"><x-icon name="check"/>{{ $memberInactive ? 'Aktifkan & Tandai Lunas' : 'Tandai Lunas' }}</button>
                             </form>

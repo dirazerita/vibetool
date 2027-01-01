@@ -45,7 +45,7 @@
             <div class="vt-tile vt-steps">
                 @if($order->status === 'paid')
                     <div class="vt-alert vt-alert-success">
-                        <strong>Pembayaran sudah dikonfirmasi.</strong> Silakan akses produk dari menu <a href="{{ route('dashboard.purchases') }}" style="text-decoration: underline;">Pembelian Saya</a>.
+                        <strong>Pembayaran sudah dikonfirmasi.</strong> Silakan akses produk dari menu <a href="{{ route('dashboard.purchases') }}" style="text-decoration: underline;">Pembelian Saya</a>.@if($order->license) Kunci lisensinya ada di <a href="{{ route('dashboard.licenses') }}" style="text-decoration: underline;">Lisensi Saya</a>.@endif
                     </div>
                 @elseif($order->payment_proof)
                     <div class="vt-alert vt-alert-info">
