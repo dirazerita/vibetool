@@ -3,6 +3,10 @@
     $product ??= null;
     $type = old('product_type', $product->product_type ?? 'digital');
     $duration = old('license_duration', $product->license_duration ?? 'lifetime');
+    $newThumbnail = old('thumbnail_path'); // gambar AI yang belum tersimpan saat formulir kembali karena ada isian yang salah
+    $savedImage = $product?->thumbnail ? asset('storage/' . $product->thumbnail) : null;
+    $shownImage = $newThumbnail ? asset('storage/' . $newThumbnail) : $savedImage;
+    $aiLabel = $savedImage ? 'Buat ulang dengan AI' : 'Buat dengan AI';
     $packages = old('packages', $product ? $product->packages->map->only(['id', 'label', 'duration_type', 'price', 'compare_at_price', 'is_active'])->values()->all() : []);
     $rates = [
         'Komisi Affiliator' => ['Penjualan langsung dari user', [
@@ -144,8 +148,8 @@
             </section>
         </div>
 
-        <div class="dk-stack dk-sticky">
-            <section class="dk-card dk-pad dk-save">
+        <div class="dk-stack dk-side" x-data="thumbnailAi()">
+            <div class="dk-save"><section class="dk-card dk-pad">
                 @if($product)
                     <label class="dk-check mb-5">
                         <input type="checkbox" name="is_active" value="1" @checked(old('is_active', $product->is_active)) class="dk-checkbox">
@@ -153,14 +157,30 @@
                     </label>
                 @endif
                 <div class="flex flex-wrap gap-2">
-                    <button type="submit" class="dk-btn dk-btn-primary flex-1">{{ $product ? 'Update Produk' : 'Simpan Produk' }}</button>
+                    <button type="submit" class="dk-btn dk-btn-primary flex-1" :disabled="!!busy">{{ $product ? 'Update Produk' : 'Simpan Produk' }}</button>
                     <a href="{{ route('admin.products.index') }}" class="dk-btn dk-btn-outline">Batal</a>
                 </div>
-            </section>
+            </section></div>
             <section class="dk-card dk-pad">
-                <label for="thumbnail" class="dk-label">Thumbnail Produk <span class="dk-optional">(opsional)</span></label>
-                @if($product?->thumbnail)<img src="{{ asset('storage/' . $product->thumbnail) }}" alt="Thumbnail saat ini" class="dk-thumb mb-3">@endif
-                <input type="file" name="thumbnail" id="thumbnail" accept="image/*" class="w-full dk-input">
+                <p class="dk-label">Thumbnail Produk <span class="dk-optional">(opsional)</span></p>
+                <img @if($shownImage) src="{{ $shownImage }}" @else x-cloak @endif x-show="src" :src="src" alt="Thumbnail produk" class="dk-thumb mb-3">
+                <input type="hidden" name="thumbnail_path" :value="path">
+                <div role="status">
+                    <p x-show="busy" x-cloak class="dk-alert dk-alert-info" x-text="busy || ''"></p>
+                    <p x-show="error" x-cloak class="dk-alert dk-alert-error" x-text="error"></p>
+                    <div x-show="src !== saved && !busy" x-cloak class="dk-alert dk-alert-warning">
+                        Gambar ini belum tersimpan. Klik {{ $product ? 'Update Produk' : 'Simpan Produk' }} untuk memakainya.
+                        <button type="button" class="underline" @click="use(saved)">{{ $savedImage ? 'Kembali ke gambar lama' : 'Batalkan' }}</button>
+                    </div>
+                </div>
+                <div class="dk-inset p-4 mb-5">
+                    <label for="thumbnail-note" class="dk-label">Arahan untuk AI <span class="dk-optional">(opsional)</span></label>
+                    <input type="text" id="thumbnail-note" x-model="note" @keydown.enter.prevent="make()" maxlength="500" placeholder="Misal: latar putih, ada mikrofon" class="w-full dk-input">
+                    <button type="button" @click="make()" :disabled="!!busy" class="dk-btn dk-btn-outline w-full mt-3"><x-icon name="bulb"/><span x-text="busy ? 'Sedang membuat…' : '{{ $aiLabel }}'">{{ $aiLabel }}</span></button>
+                    <p class="dk-hint mt-3">Dibuat dari judul dan deskripsi di formulir ini. Memakai saldo FAL.AI.</p>
+                </div>
+                <label for="thumbnail" class="dk-label">Atau unggah gambar sendiri</label>
+                <input type="file" name="thumbnail" id="thumbnail" x-ref="file" @change="pick($event.target.files[0])" :disabled="!!busy" accept="image/*" class="w-full dk-input">
                 <p class="dk-hint">{{ $product ? 'Maks 5MB. Kosongkan jika tidak ingin mengubah.' : 'Gambar persegi paling pas. Maks 5MB.' }}</p>
                 @error('thumbnail') <p class="dk-err">{{ $message }}</p> @enderror
             </section>
@@ -189,6 +209,35 @@
 </form>
 
 <script>
+function thumbnailAi() {
+    return {
+        saved: @js($savedImage),
+        src: @js($shownImage),
+        path: @js($newThumbnail),
+        note: '',
+        busy: false,
+        error: null,
+        async make() {
+            if (this.busy) return;
+            const ask = async (url, body) => (await axios.post(url, body)).data, value = id => document.getElementById(id).value;
+            this.error = null;
+            this.busy = 'AI sedang menyusun ide gambarnya…';
+            try {
+                const { prompt } = await ask('{{ route('admin.ai-agent.thumbnail-prompt') }}', { title: value('title'), description: value('description'), note: this.note });
+                this.busy = 'AI sedang menggambar. Ini bisa sampai 1 menit…';
+                const image = await ask('{{ route('admin.ai-agent.thumbnail') }}', { prompt });
+                this.use(image.thumbnail_url, image.thumbnail_path);
+            } catch (e) {
+                this.error = e.response?.data?.message || 'Gambar gagal dibuat (' + e.message + '). Coba lagi.';
+            }
+            this.busy = false;
+        },
+        // Gambar yang terlihat selalu sama dengan gambar yang akan disimpan.
+        use(src, path = null) { this.src = src; this.path = path; this.$refs.file.value = ''; },
+        pick(file) { this.path = null; this.src = file ? URL.createObjectURL(file) : this.saved; },
+    };
+}
+
 (function () {
     const type = document.getElementById('product_type'), price = document.getElementById('price'), packages = document.getElementById('packages_enabled');
     const sync = () => {

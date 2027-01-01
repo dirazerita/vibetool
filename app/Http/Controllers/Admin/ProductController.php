@@ -111,6 +111,7 @@ class ProductController extends Controller
             'file' => $isFree ? 'nullable|file|max:102400' : 'nullable|required_without:file_url|file|max:102400',
             'file_url' => $isFree ? 'nullable|url|max:2048' : 'nullable|required_without:file|url|max:2048',
             'thumbnail' => 'nullable|image|max:5120',
+            'thumbnail_path' => ['nullable', 'string', 'max:255', 'regex:#^products/[\w.\-]+$#'],
         ], [
             'file.required_without' => 'Upload file produk atau isi link eksternal.',
             'file_url.required_without' => 'Isi link eksternal atau upload file produk.',
@@ -143,6 +144,8 @@ class ProductController extends Controller
 
         if ($request->hasFile('thumbnail')) {
             $data['thumbnail'] = ImageResizer::resizeThumbnail($request->file('thumbnail'));
+        } elseif ($request->filled('thumbnail_path')) {
+            $data['thumbnail'] = $request->input('thumbnail_path'); // gambar buatan AI
         }
 
         $data['approval_status'] = 'approved';
@@ -202,6 +205,7 @@ class ProductController extends Controller
             'file' => 'nullable|file|max:102400',
             'file_url' => 'nullable|url|max:2048',
             'thumbnail' => 'nullable|image|max:5120',
+            'thumbnail_path' => ['nullable', 'string', 'max:255', 'regex:#^products/[\w.\-]+$#'],
         ], [
             'compare_at_price.gte' => 'Harga coret harus lebih besar atau sama dengan harga jual.',
         ]);
@@ -232,6 +236,8 @@ class ProductController extends Controller
 
         if ($request->hasFile('thumbnail')) {
             $data['thumbnail'] = ImageResizer::resizeThumbnail($request->file('thumbnail'));
+        } elseif ($request->filled('thumbnail_path')) {
+            $data['thumbnail'] = $request->input('thumbnail_path'); // gambar buatan AI
         }
 
         $product->update($data);

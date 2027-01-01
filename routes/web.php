@@ -207,6 +207,7 @@ Route::middleware('auth')->group(function () {
         Route::match(['get', 'post'], '/ai-agent/balance', [AiAgentController::class, 'balance'])->name('ai-agent.balance');
         Route::get('/ai-agent/models', [AiAgentController::class, 'models'])->name('ai-agent.models');
         Route::post('/ai-agent/analyze', [AiAgentController::class, 'analyze'])->name('ai-agent.analyze');
+        Route::post('/ai-agent/thumbnail-prompt', [AiAgentController::class, 'thumbnailPrompt'])->name('ai-agent.thumbnail-prompt');
         Route::post('/ai-agent/thumbnail', [AiAgentController::class, 'thumbnail'])->name('ai-agent.thumbnail');
         Route::post('/ai-agent/create-product', [AiAgentController::class, 'createProduct'])->name('ai-agent.create-product');
         Route::post('/ai-agent/landing-page/{product}', [AiAgentController::class, 'generateLandingPage'])->name('ai-agent.landing-page');

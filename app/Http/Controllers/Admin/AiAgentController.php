@@ -21,6 +21,8 @@ use Throwable;
  */
 class AiAgentController extends Controller
 {
+    private const THUMBNAIL_STYLE = 'premium product thumbnail image, style of app-store promo art: the product name rendered as large bold glossy 3D title text as the focal point (put the exact short product name in double quotes in the prompt, max 3-4 words so the text stays legible), surrounded by a modern 3D illustration representing the product function, dark background with vibrant indigo-violet gradient accents, dramatic lighting. Only that one title text — no other words or letters in the image.';
+
     public function __construct(private readonly FalAiService $fal)
     {
     }
@@ -73,14 +75,15 @@ class AiAgentController extends Controller
         if (! $this->fal->enabled()) {
             return response()->json([
                 'ok' => false,
-                'message' => 'FAL.AI API Key belum diisi. Buka Admin → Settings → bagian AI Agent (FAL.AI).',
+                'message' => 'FAL.AI API Key belum diisi. Isi dulu di Pengaturan, bagian AI Agent.',
             ], 422);
         }
 
         try {
             $context = $this->fetchRepoContext($request->input('repo_url'));
+            $style = self::THUMBNAIL_STYLE;
 
-            $system = <<<'SYS'
+            $system = <<<SYS
 Kamu adalah AI Agent untuk marketplace produk digital Indonesia bernama VibeTool.
 Tugasmu: dari informasi sebuah repositori/halaman produk, susun data produk siap jual.
 Jawab HANYA dengan satu objek JSON valid tanpa teks lain, dengan key persis:
@@ -91,7 +94,7 @@ Jawab HANYA dengan satu objek JSON valid tanpa teks lain, dengan key persis:
  "price_suggestion": harga wajar dalam Rupiah (integer, kelipatan 1000, antara 50000-500000),
  "summary": "ringkasan fungsi produk 3-5 kalimat, untuk bahan landing page",
  "selling_points": ["5-7 poin manfaat singkat Bahasa Indonesia"],
- "thumbnail_prompt": "English prompt for a premium product thumbnail image, style of app-store promo art: the product name rendered as large bold glossy 3D title text as the focal point (put the exact short product name in double quotes in the prompt, max 3-4 words so the text stays legible), surrounded by a modern 3D illustration representing the product function, dark background with vibrant indigo-violet gradient accents, dramatic lighting. Only that one title text — no other words or letters in the image."
+ "thumbnail_prompt": "English prompt for a {$style}"
 }
 SYS;
 
@@ -119,7 +122,39 @@ SYS;
         }
     }
 
-    /** Step 2: generate thumbnail via FLUX lalu simpan ke storage produk. */
+    /** Tombol "Buat ulang dengan AI" di formulir produk: prompt gambar dari isi formulirnya. */
+    public function thumbnailPrompt(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'title' => ['required', 'string', 'max:255'],
+            'description' => ['nullable', 'string'],
+            'note' => ['nullable', 'string', 'max:500'],
+        ], ['title.required' => 'Isi judul produk dulu, supaya AI tahu gambarnya untuk apa.']);
+
+        try {
+            $style = self::THUMBNAIL_STYLE;
+
+            $system = <<<SYS
+Kamu menulis prompt untuk AI pembuat gambar. Dari data sebuah produk digital, tulis SATU prompt gambar thumbnail-nya.
+Gaya gambarnya: {$style}
+Kalau ada arahan dari pemilik produk, arahan itu lebih penting daripada gaya di atas.
+Jawab HANYA dengan prompt-nya dalam bahasa Inggris, tanpa penjelasan dan tanpa markdown.
+SYS;
+
+            $prompt = "Judul produk: {$data['title']}\n"
+                . 'Deskripsi: ' . ($data['description'] ?? '-') . "\n"
+                . 'Arahan pemilik: ' . ($data['note'] ?? '-');
+
+            return response()->json([
+                'ok' => true,
+                'prompt' => Str::limit(trim($this->fal->llm($system, $prompt)), 2000, ''),
+            ]);
+        } catch (Throwable $e) {
+            return $this->fail($e);
+        }
+    }
+
+    /** Step 2: generate gambar dari prompt, lalu simpan ke storage produk. */
     public function thumbnail(Request $request): JsonResponse
     {
         $request->validate(['prompt' => ['required', 'string', 'max:2000']]);

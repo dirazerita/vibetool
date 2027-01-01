@@ -71,7 +71,7 @@ class FalAiService
     {
         $keys = $this->keys();
         if ($keys === []) {
-            throw new RuntimeException('FAL.AI API Key belum diisi. Buka Admin → Settings → AI Agent (FAL.AI).');
+            throw new RuntimeException('FAL.AI API Key belum diisi. Isi dulu di Pengaturan, bagian AI Agent.');
         }
 
         $lastMessage = 'Semua API Key gagal.';

@@ -161,6 +161,17 @@ class Product extends Model
             if ($product->wasChanged('slug')) {
                 Setting::set(self::OLD_SLUGS, json_encode([$product->getOriginal('slug') => $product->id] + self::oldSlugs()));
             }
+
+            // Landing Page AI menulis alamat thumbnail langsung di HTML-nya, jadi gambarnya diganti di sana juga.
+            $old = $product->getOriginal('thumbnail');
+            if ($old && $product->wasChanged('thumbnail') && $page = $product->landingPage) {
+                foreach (['full_html', 'ai_html'] as $column) {
+                    if ($page->$column) {
+                        $page->$column = str_replace($old, $product->thumbnail, $page->$column);
+                    }
+                }
+                $page->save();
+            }
         });
     }
 

@@ -1093,6 +1093,10 @@ label.dk-act:focus-within { outline: 2px solid var(--vt-violet); outline-offset:
 @media (min-width: 1100px) {
     .dk-split--flip { grid-template-columns: minmax(310px, 1fr) minmax(0, 1.75fr); }
     .dk-sticky { position: sticky; top: var(--vt-gap); }
+
+    /* Kolom samping yang lebih tinggi dari layar: hanya kartu simpannya yang menempel, kartu lain tergulir di baliknya. */
+    .dk-side { display: flex; flex-direction: column; align-self: stretch; }
+    .dk-side > .dk-save { position: sticky; top: 0; z-index: 2; margin: calc(var(--vt-gap) * -1) 0; padding: var(--vt-gap) 0; background: var(--vt-canvas); }
 }
 .dk-search { display: flex; gap: 8px; width: min(100%, 380px); }
 .dk-search .dk-input { flex: 1; min-width: 0; }
@@ -1235,7 +1239,7 @@ label.dk-btn:focus-within { outline: 2px solid var(--vt-violet); outline-offset:
 .dk-alert,
 .dk-alert-success,
 .dk-alert-warning,
-.dk-alert-error { margin-bottom: 16px; padding: 13px 18px; border: 1px solid; border-radius: var(--vt-r-in); font-size: 14.5px; font-weight: 500; line-height: 1.55; }
+.dk-alert-error { margin-bottom: 16px; padding: 13px 18px; border: 1px solid; border-radius: var(--vt-r-in); font-size: 14.5px; font-weight: 500; line-height: 1.55; overflow-wrap: anywhere; }
 .dk-alert-success { background: var(--vt-green-soft); border-color: var(--vt-green-line); color: var(--vt-green); }
 .dk-alert-error { background: var(--vt-red-soft); border-color: var(--vt-red-line); color: var(--vt-red); }
 .dk-alert-info { background: var(--vt-blue-soft); border-color: var(--vt-blue-line); color: var(--vt-blue); }
