@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductLandingPage;
 use App\Services\FalAiService;
+use App\Services\OrderPaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
@@ -144,7 +145,7 @@ SYS;
     }
 
     /** Step 3: buat record produk dari hasil AI. */
-    public function createProduct(Request $request): JsonResponse
+    public function createProduct(Request $request, OrderPaymentService $paymentService): JsonResponse
     {
         $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
@@ -164,8 +165,8 @@ SYS;
                     . ($data['repo_url'] ? "\n\nSumber: " . $data['repo_url'] : ''),
                 'price' => $data['price'],
                 'product_type' => $data['product_type'],
-                'license_duration' => $data['product_type'] === 'software' ? 'lifetime' : null,
-                'max_devices' => $data['product_type'] === 'software' ? 1 : null,
+                'license_duration' => 'lifetime',
+                'max_devices' => 1,
                 'commission_percent' => 0,
                 'commission_percent_non_owner' => 0,
                 'upline_percent' => 0,
@@ -176,6 +177,9 @@ SYS;
                 'created_by' => $request->user()->id,
                 'approval_status' => 'approved',
             ]);
+
+            // Kunci atas nama admin, supaya software-nya bisa langsung diuji.
+            $paymentService->assignLicenseToCreator($product);
 
             return response()->json([
                 'ok' => true,

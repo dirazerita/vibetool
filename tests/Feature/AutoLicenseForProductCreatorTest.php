@@ -56,6 +56,14 @@ class AutoLicenseForProductCreatorTest extends TestCase
         ]);
     }
 
+    private function createWithAiAgent(User $admin, string $type): void
+    {
+        $this->actingAs($admin)->postJson('/admin/ai-agent/create-product', [
+            'title' => 'Produk AI', 'description' => 'desc', 'product_type' => $type, 'price' => 100000,
+            'thumbnail_path' => 'products/contoh.png', 'repo_url' => 'https://github.com/contoh/alat', 'activate' => true,
+        ])->assertOk()->assertJsonPath('ok', true);
+    }
+
     public function test_approve_software_product_creates_license_for_creator(): void
     {
         $admin = $this->makeAdmin();
@@ -207,6 +215,26 @@ class AutoLicenseForProductCreatorTest extends TestCase
             ->assertRedirect();
 
         $this->assertSame(1, License::where('product_id', $product->id)->where('user_id', $creator->id)->count());
+    }
+
+    public function test_ai_agent_product_gives_the_admin_a_license_right_away(): void
+    {
+        $admin = $this->makeAdmin();
+        $this->createWithAiAgent($admin, 'software');
+
+        $license = License::sole();
+        $this->assertSame($admin->id, $license->user_id);
+        $this->postJson('/api/license/validate', ['key' => $license->key, 'product_slug' => $license->product->slug])
+            ->assertOk()
+            ->assertJsonPath('valid', true);
+    }
+
+    public function test_ai_agent_creates_digital_products_without_a_license(): void
+    {
+        $this->createWithAiAgent($this->makeAdmin(), 'digital');
+
+        $this->assertSame('digital', Product::sole()->product_type);
+        $this->assertSame(0, License::count());
     }
 
     public function test_product_waiting_for_approval_does_not_give_a_license_yet(): void
