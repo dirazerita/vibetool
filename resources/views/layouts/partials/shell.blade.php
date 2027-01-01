@@ -129,11 +129,12 @@ function slugFromTitle(title) {
         .replace(/[^a-z0-9\s-]/g, '').replace(/[\s-]+/g, '-').replace(/^-|-$/g, '');
 }
 
-/* Tombol salin: <button data-copy="teks"><span>Salin</span></button>, atau data-copy-from="id elemen yang teksnya disalin". */
+/* Tombol salin: <button data-copy="teks"><span>Salin</span></button>, atau data-copy-from="id elemen atau isian yang disalin". */
 document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-copy], [data-copy-from]');
     if (!btn) return;
-    var text = btn.dataset.copy || document.getElementById(btn.dataset.copyFrom).innerText;
+    var from = document.getElementById(btn.dataset.copyFrom);
+    var text = from ? from.value || from.innerText : btn.dataset.copy;
     var label = btn.querySelector('span') || btn;
     var done = function () {
         btn.dataset.label = btn.dataset.label || label.textContent;

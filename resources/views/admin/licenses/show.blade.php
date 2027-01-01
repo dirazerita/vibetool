@@ -33,7 +33,7 @@
                 <code class="dk-key">{{ $product->slug }}</code>
                 <button type="button" class="dk-btn dk-btn-outline" data-copy="{{ $product->slug }}"><x-icon name="copy"/><span>Salin</span></button>
             </div>
-            <p class="dk-hint">Kode yang ditulis di software untuk mengenali produk ini. Cara memakainya ada di <a href="{{ route('admin.licenses.guide', ['produk' => $product->slug]) }}" class="underline">panduan lisensi</a>.</p>
+            <p class="dk-hint">Kode yang ditulis di software untuk mengenali produk ini. Ubah di <a href="{{ route('admin.products.edit', $product) }}#slug" class="underline">Edit Produk</a>, cara memakainya ada di <a href="{{ route('admin.licenses.guide', ['produk' => $product->slug]) }}" class="underline">panduan lisensi</a>.</p>
         </div>
         <form method="POST" action="{{ route('admin.licenses.max-devices', $product) }}">
             @csrf @method('PUT')

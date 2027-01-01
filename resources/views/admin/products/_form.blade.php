@@ -50,7 +50,7 @@
                     <p class="dk-hint" data-for="free">Harga otomatis 0 dan tombol "Beli Sekarang" berubah jadi "Dapatkan Gratis". Software divalidasi pakai email dan password akun VibeTool.Id member.</p>
                     @error('product_type') <p class="dk-err">{{ $message }}</p> @enderror
                 </div>
-                <div class="dk-field" data-for="slug">@include('shared.product-slug')</div>
+                <div class="dk-field">@include('shared.product-slug')</div>
             </section>
 
             <section class="dk-card dk-pad" data-for="paid">
@@ -193,7 +193,7 @@
     const type = document.getElementById('product_type'), price = document.getElementById('price'), packages = document.getElementById('packages_enabled');
     const sync = () => {
         const free = type.value === 'free', software = type.value === 'software';
-        const show = { free, software, slug: free || software, paid: !free, duration: software && !packages.checked };
+        const show = { free, software, paid: !free, duration: software && !packages.checked };
         document.querySelectorAll('[data-for]').forEach(el => { el.hidden = !show[el.dataset.for]; });
         document.querySelectorAll('[data-paid]').forEach(el => { el.required = !free; });
         if (free) price.value = '0';

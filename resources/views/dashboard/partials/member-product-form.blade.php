@@ -42,7 +42,7 @@
                 @error('product_type') <p class="dk-err">{{ $message }}</p> @enderror
             </div>
 
-            <div class="dk-field" data-type="software free">@include('shared.product-slug')</div>
+            <div class="dk-field">@include('shared.product-slug')</div>
 
             <div class="dk-field" id="price-section">
                 <label for="price" class="dk-label">Harga (Rp)</label>
@@ -113,7 +113,7 @@
     const type = document.getElementById('product_type'), price = document.getElementById('price');
     const sync = () => {
         const free = type.value === 'free';
-        document.querySelectorAll('[data-type]').forEach(el => { el.hidden = !el.dataset.type.split(' ').includes(type.value); });
+        document.querySelectorAll('[data-type]').forEach(el => { el.hidden = el.dataset.type !== type.value; });
         document.getElementById('price-section').hidden = free;
         price.required = !free;
         if (free) price.value = '0';

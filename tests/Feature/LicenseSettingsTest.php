@@ -70,31 +70,14 @@ class LicenseSettingsTest extends TestCase
         $product = $this->makeProduct(['created_by' => $seller->id, 'max_devices' => 4]);
 
         $this->actingAs($seller)->get("/dashboard/member-products/{$product->id}/edit")->assertOk()
-            ->assertSee('<code class="dk-key" id="product-slug">alat-uji</code>', false)->assertSee('Jumlah PC per Lisensi');
+            ->assertSee('name="slug" id="slug" value="alat-uji"', false)->assertSee('Jumlah PC per Lisensi');
 
         $this->actingAs($this->makeUser(['role' => 'admin']));
         $this->get("/admin/products/{$product->id}/edit")->assertOk()
-            ->assertSee('<code class="dk-key" id="product-slug">alat-uji</code>', false)->assertSee('Jumlah PC per Lisensi');
+            ->assertSee('name="slug" id="slug" value="alat-uji"', false)->assertSee('Jumlah PC per Lisensi');
         $this->get("/admin/licenses/{$product->id}")->assertOk()
             ->assertSee('data-copy="alat-uji"', false)->assertSee('name="max_devices" id="max_devices" min="1" max="100" value="4"', false);
         $this->get('/admin/licenses')->assertOk()->assertSee('Slug: alat-uji');
-    }
-
-    public function test_slug_only_changes_when_the_title_changes(): void
-    {
-        $seller = $this->makeUser(['can_upload_product' => true]);
-        $product = $this->makeProduct(['slug' => 'alat-uji-2', 'created_by' => $seller->id]);
-        $form = ['title' => 'Alat Uji', 'price' => 100000, 'product_type' => 'software', 'license_duration' => 'lifetime', 'max_devices' => 1];
-        $adminForm = $form + ['commission_percent' => 30, 'commission_percent_non_owner' => 15, 'upline_percent' => 10, 'upline_percent_non_owner' => 5, 'is_active' => 1];
-
-        $this->actingAs($seller)->put("/dashboard/member-products/{$product->id}", $form)->assertSessionHasNoErrors();
-        $this->assertSame('alat-uji-2', $product->fresh()->slug);
-
-        $this->actingAs($this->makeUser(['role' => 'admin']))->put("/admin/products/{$product->id}", $adminForm)->assertSessionHasNoErrors();
-        $this->assertSame('alat-uji-2', $product->fresh()->slug);
-
-        $this->put("/admin/products/{$product->id}", ['title' => 'Alat Baru'] + $adminForm)->assertSessionHasNoErrors();
-        $this->assertSame('alat-baru', $product->fresh()->slug);
     }
 
     private function activate(string $device)

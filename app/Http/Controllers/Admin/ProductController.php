@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\ProductPackage;
+use App\Rules\AvailableProductSlug;
 use App\Services\OrderPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -84,8 +85,10 @@ class ProductController extends Controller
             ]);
         }
 
+        $request->merge(['slug' => Str::slug($request->input('slug') ?: $request->input('title'))]);
         $request->validate([
             'title' => 'required|string|max:255',
+            'slug' => ['required', 'max:255', new AvailableProductSlug],
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'compare_at_price' => 'nullable|numeric|min:0|gte:price',
@@ -116,7 +119,7 @@ class ProductController extends Controller
 
         $data = [
             'title' => $request->title,
-            'slug' => Str::slug($request->title),
+            'slug' => $request->slug,
             'description' => $request->description,
             'price' => $isFree ? 0 : $request->price,
             'compare_at_price' => $isFree ? null : ($request->input('compare_at_price') ?: null),
@@ -172,8 +175,10 @@ class ProductController extends Controller
             ]);
         }
 
+        $request->merge(['slug' => Str::slug($request->input('slug')) ?: $product->slug]);
         $request->validate([
             'title' => 'required|string|max:255',
+            'slug' => ['required', 'max:255', new AvailableProductSlug($product)],
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'compare_at_price' => 'nullable|numeric|min:0|gte:price',
@@ -203,8 +208,7 @@ class ProductController extends Controller
 
         $data = [
             'title' => $request->title,
-            // Slug dipakai software untuk mengenali produknya, jadi hanya berubah kalau judulnya diganti.
-            'slug' => $request->title === $product->title ? $product->slug : Str::slug($request->title),
+            'slug' => $request->slug,
             'description' => $request->description,
             'price' => $isFree ? 0 : $request->price,
             'compare_at_price' => $isFree ? null : ($request->input('compare_at_price') ?: null),

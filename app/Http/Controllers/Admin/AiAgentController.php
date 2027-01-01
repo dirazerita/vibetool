@@ -391,7 +391,7 @@ SYS;
         $base = Str::slug($title) ?: 'produk-ai';
         $slug = $base;
         $i = 2;
-        while (Product::where('slug', $slug)->exists()) {
+        while (Product::where('slug', Product::currentSlug($slug))->exists()) {
             $slug = $base . '-' . $i++;
         }
 

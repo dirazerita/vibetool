@@ -18,6 +18,11 @@ class HomeController extends Controller
 
     public function show(Request $request, string $slug)
     {
+        // Link lama dipindahkan ke alamat barunya. Bukan 301, karena slug bisa dikembalikan lagi.
+        if ($slug !== $request->route()->originalParameter('slug')) {
+            return redirect()->route('product.show', ['slug' => $slug] + $request->query());
+        }
+
         $product = Product::where('slug', $slug)->where('is_active', true)->where('approval_status', 'approved')->firstOrFail();
 
         // Simpan intended product slug untuk redirect setelah register,

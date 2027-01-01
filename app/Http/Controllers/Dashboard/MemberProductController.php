@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Dashboard;
 use App\Helpers\ImageResizer;
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Rules\AvailableProductSlug;
 use App\Services\OrderPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -45,8 +46,10 @@ class MemberProductController extends Controller
 
         $isFree = $request->input('product_type') === 'free';
 
+        $request->merge(['slug' => Str::slug($request->input('slug') ?: $request->input('title'))]);
         $request->validate([
             'title' => 'required|string|max:255',
+            'slug' => ['required', 'max:255', new AvailableProductSlug],
             'description' => 'nullable|string',
             'product_type' => 'required|in:digital,software,free',
             'price' => $isFree ? 'nullable|numeric|min:0' : 'required|numeric|min:0',
@@ -62,7 +65,7 @@ class MemberProductController extends Controller
 
         $data = [
             'title' => $request->title,
-            'slug' => $this->generateUniqueSlug($request->title),
+            'slug' => $request->slug,
             'description' => $request->description,
             'price' => $isFree ? 0 : $request->price,
             'commission_percent' => 0,
@@ -113,8 +116,10 @@ class MemberProductController extends Controller
 
         $isFree = $request->input('product_type') === 'free';
 
+        $request->merge(['slug' => Str::slug($request->input('slug')) ?: $product->slug]);
         $request->validate([
             'title' => 'required|string|max:255',
+            'slug' => ['required', 'max:255', new AvailableProductSlug($product)],
             'description' => 'nullable|string',
             'product_type' => 'required|in:digital,software,free',
             'price' => $isFree ? 'nullable|numeric|min:0' : 'required|numeric|min:0',
@@ -127,8 +132,7 @@ class MemberProductController extends Controller
 
         $data = [
             'title' => $request->title,
-            // Slug dipakai software untuk mengenali produknya, jadi hanya berubah kalau judulnya diganti.
-            'slug' => $request->title === $product->title ? $product->slug : $this->generateUniqueSlug($request->title, $product->id),
+            'slug' => $request->slug,
             'description' => $request->description,
             'price' => $isFree ? 0 : $request->price,
             'product_type' => $request->product_type,
@@ -167,23 +171,5 @@ class MemberProductController extends Controller
         $product->delete();
 
         return redirect()->route('dashboard.member-products')->with('success', 'Produk berhasil dihapus.');
-    }
-
-    /**
-     * Buat slug unik dari judul. Slug bersih tanpa random suffix,
-     * hanya tambah counter (-2, -3) jika terjadi bentrok slug.
-     */
-    private function generateUniqueSlug(string $title, ?int $excludeId = null): string
-    {
-        $baseSlug = Str::slug($title);
-        $slug = $baseSlug;
-        $counter = 1;
-
-        while (Product::where('slug', $slug)->when($excludeId, fn ($q) => $q->where('id', '!=', $excludeId))->exists()) {
-            $counter++;
-            $slug = $baseSlug.'-'.$counter;
-        }
-
-        return $slug;
     }
 }

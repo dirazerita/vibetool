@@ -31,7 +31,7 @@ class MemberAuthValidationController extends Controller
         // Accept product_slug as single string OR array of strings, same as
         // /license/validate. Matches the first active product whose slug is in
         // the list; lets one software validate against multiple product slugs.
-        $slugs = $this->normalizeProductSlugs($request->input('product_slug'));
+        $slugs = Product::currentSlugs($this->normalizeProductSlugs($request->input('product_slug')));
 
         if (empty($slugs)) {
             return response()->json([
@@ -80,10 +80,11 @@ class MemberAuthValidationController extends Controller
             ->unique();
 
         $matched = null;
-        foreach ($slugs as $slug) {
+        foreach ($slugs as $sent => $slug) {
             $candidate = $products->firstWhere('slug', $slug);
             if ($candidate && $accessibleProductIds->contains($candidate->id)) {
                 $matched = $candidate;
+                $matchedSlug = (string) $sent;
                 break;
             }
         }
@@ -110,7 +111,7 @@ class MemberAuthValidationController extends Controller
                 'slug' => $matched->slug,
                 'type' => $matched->product_type,
             ],
-            'matched_slug' => $matched->slug,
+            'matched_slug' => $matchedSlug,
         ]);
     }
 

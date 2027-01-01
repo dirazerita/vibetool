@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\License;
 use App\Models\LicenseDevice;
+use App\Models\Product;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -23,7 +24,7 @@ class LicenseValidationController extends Controller
         // Accept product_slug as either a single string OR an array of strings.
         // Lets one software validate against multiple product slugs (e.g. a Suite
         // app that accepts both "tools-basic" and "tools-pro" licenses).
-        $slugs = $this->normalizeProductSlugs($request->input('product_slug'));
+        $slugs = Product::currentSlugs($this->normalizeProductSlugs($request->input('product_slug')));
 
         $query = License::with(['product:id,title,slug,product_type,max_devices', 'user:id,name,email'])
             ->where('key', $request->input('key'))
@@ -55,7 +56,7 @@ class LicenseValidationController extends Controller
                 'valid' => false,
                 'error' => 'license_expired',
                 'message' => 'Lisensi sudah kedaluwarsa.',
-                'license' => $this->formatLicense($license),
+                'license' => $this->formatLicense($license, $slugs),
             ], 403);
         }
 
@@ -78,7 +79,7 @@ class LicenseValidationController extends Controller
                         'Lisensi ini sudah dipakai di %d device (batas maksimum). Hubungi admin untuk reset device kalau ganti perangkat.',
                         $registration['current_count']
                     ),
-                    'license' => $this->formatLicense($license),
+                    'license' => $this->formatLicense($license, $slugs),
                     'devices' => $registration['devices'],
                     'max_devices' => $registration['max_devices'],
                 ], 403);
@@ -89,7 +90,7 @@ class LicenseValidationController extends Controller
             return response()->json([
                 'valid' => true,
                 'message' => 'Lisensi valid.',
-                'license' => $this->formatLicense($license),
+                'license' => $this->formatLicense($license, $slugs),
                 'device' => $registration['device'],
                 'max_devices' => $registration['max_devices'],
             ]);
@@ -98,7 +99,7 @@ class LicenseValidationController extends Controller
         return response()->json([
             'valid' => true,
             'message' => 'Lisensi valid.',
-            'license' => $this->formatLicense($license),
+            'license' => $this->formatLicense($license, $slugs),
         ]);
     }
 
@@ -225,8 +226,11 @@ class LicenseValidationController extends Controller
         return array_values(array_unique($slugs));
     }
 
-    private function formatLicense(License $license): array
+    /** @param  array<string, string>  $slugs  [slug yang dikirim software => slug sekarang] */
+    private function formatLicense(License $license, array $slugs): array
     {
+        $slug = $license->product?->slug;
+
         return [
             'key' => $license->key,
             'product' => $license->product ? [
@@ -238,7 +242,8 @@ class LicenseValidationController extends Controller
             // Convenience: top-level matched_slug equals license.product.slug. Useful when
             // the caller sent multiple product_slug candidates and wants to know which
             // one this license belongs to without digging into the nested product object.
-            'matched_slug' => $license->product?->slug,
+            // After a slug change, callers still sending the old slug get that old slug back.
+            'matched_slug' => isset($slugs[$slug]) ? $slug : (string) (array_search($slug, $slugs, true) ?: $slug),
             'user' => $license->user ? [
                 'id' => $license->user->id,
                 'name' => $license->user->name,

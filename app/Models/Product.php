@@ -14,6 +14,8 @@ class Product extends Model
 {
     use HasFactory;
 
+    private const OLD_SLUGS = 'old_product_slugs';
+
     protected $fillable = [
         'title',
         'slug',
@@ -154,6 +156,43 @@ class Product extends Model
                 $product->slug = Str::slug($product->title);
             }
         });
+
+        static::updated(function (Product $product) {
+            if ($product->wasChanged('slug')) {
+                Setting::set(self::OLD_SLUGS, json_encode([$product->getOriginal('slug') => $product->id] + self::oldSlugs()));
+            }
+        });
+    }
+
+    /** Slug lama => id produknya. */
+    private static function oldSlugs(): array
+    {
+        return (array) json_decode(Setting::get(self::OLD_SLUGS, '{}'), true);
+    }
+
+    /**
+     * Slug yang berlaku sekarang untuk setiap slug yang diberikan: [diberikan => sekarang].
+     * Slug lama tetap dikenali, supaya link dan software yang sudah beredar tidak putus saat slug diganti.
+     */
+    public static function currentSlugs(array $slugs): array
+    {
+        $old = self::oldSlugs();
+        $products = static::whereIn('slug', $slugs)
+            ->orWhereIn('id', array_intersect_key($old, array_flip($slugs)))
+            ->pluck('slug', 'id')
+            ->all();
+
+        $current = [];
+        foreach ($slugs as $slug) {
+            $current[$slug] = in_array($slug, $products, true) ? $slug : ($products[$old[$slug] ?? 0] ?? $slug);
+        }
+
+        return $current;
+    }
+
+    public static function currentSlug(string $slug): string
+    {
+        return static::currentSlugs([$slug])[$slug];
     }
 
     public function orders(): HasMany

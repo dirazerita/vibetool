@@ -124,6 +124,7 @@ return [
         'purpose' => 'kegunaan',
         'referral_code' => 'kode referral',
         'rejection_reason' => 'alasan penolakan',
+        'slug' => 'slug produk',
         'target_users' => 'calon pemakai',
         'thumbnail' => 'thumbnail',
         'title' => 'judul',

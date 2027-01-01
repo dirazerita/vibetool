@@ -57,6 +57,8 @@ Tabel `products` punya kolom tambahan `license_duration` (default `lifetime`) ya
 4. Isi **Jumlah PC per Lisensi** (`products.max_devices`, bawaannya 1). Penjual punya isian yang sama di formulir produknya.
 5. Lengkapi data produk lainnya (harga, komisi, file/URL, dst.) lalu simpan.
 
+> **Slug Produk** (`products.slug`) dibuat dari judul, dan bisa diubah di formulir yang sama. Slug lama dicatat di tabel `settings`, kunci `old_product_slugs`, lalu tetap diterima oleh halaman produk, checkout, klaim gratis, dan API lewat `Product::currentSlugs()`.
+
 > Jika `product_type` di-set ke `digital`, kolom `license_duration` akan otomatis disimpan sebagai `lifetime` dan flow lisensi tidak akan dijalankan untuk produk tsb.
 
 ### 3.2 Mengelola Stok Lisensi Manual

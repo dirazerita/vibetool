@@ -95,7 +95,7 @@ Body:
 
 Slug bisa disalin dari halaman edit produk, isian **Slug Produk**, atau dari Panduan Lisensi. Slug juga menjadi bagian terakhir alamat halaman produk: slug dari `https://vibetool.id/p/telegram-blaster-pro` adalah `telegram-blaster-pro`. Tulis slug ini langsung di kode software.
 
-> Jangan mengganti judul produk setelah software beredar. Slug dibuat dari judul, jadi ikut berubah, dan software yang memakai slug lama akan menolak semua kunci.
+Slug bisa diganti di isian yang sama. Slug lama tetap diterima, jadi software yang sudah beredar tidak perlu diubah. Mengganti judul produk tidak mengubah slug-nya.
 
 #### 3.2.1 Satu software untuk beberapa produk (opsional)
 
@@ -109,8 +109,6 @@ Kalau satu software bisa dibuka oleh beberapa produk, misalnya paket Basic dan P
 ```
 
 Kunci diterima kalau cocok dengan salah satu slug. Isian `license.matched_slug` di jawabannya memberi tahu produk mana yang dibeli, jadi software bisa membuka fitur sesuai paketnya.
-
-Cara ini juga berguna kalau slug produk terlanjur berganti: kirim slug lama dan slug baru sekaligus.
 
 Untuk permintaan `form-urlencoded` yang sulit mengirim array, kirim array JSON sebagai teks: `product_slug=["tools-basic","tools-pro"]`.
 
@@ -153,7 +151,7 @@ Untuk permintaan `form-urlencoded` yang sulit mengirim array, kirim array JSON s
 | `license.user.name` | Nama pemilik. Tampilkan di halaman Tentang atau Pengaturan. |
 | `license.expires_at` | Tanggal berakhir. `null` berarti selamanya. |
 | `license.is_lifetime` | `true` kalau lisensinya berlaku selamanya. |
-| `license.matched_slug` | Slug produk milik kunci ini. |
+| `license.matched_slug` | Slug produk milik kunci ini. Kalau software masih mengirim slug lama, isinya slug lama itu. |
 | `device` | Perangkat yang baru dicatat atau dikenali. |
 | `max_devices` | Jumlah perangkat yang boleh memakai satu kunci. |
 
@@ -748,7 +746,7 @@ Pembuat produk otomatis mendapat satu kunci untuk produknya sendiri begitu produ
 Admin klik **Batalkan Lunas** di detail member, atau menghapus kuncinya di menu Lisensi. Sejak itu API menjawab `license_not_found`, dan software terkunci pada pemeriksaan berikutnya.
 
 **Kunci yang benar ditolak dengan `license_not_found`. Kenapa?**\
-Biasanya slug di software tidak sama dengan slug produknya, misalnya karena judul produk pernah diganti. Cocokkan dengan **Slug Produk** di halaman edit produknya.
+Biasanya slug di software tidak sama dengan slug produknya. Cocokkan dengan **Slug Produk** di halaman edit produknya.
 
 **Apakah API butuh API key?**\
 Tidak. Kunci lisensi, atau email dan password member, sudah menjadi buktinya.
@@ -770,4 +768,4 @@ Boleh. Nomornya disimpan sebagai angka saja, tanpa tanda `+`.
 
 ---
 
-Versi 1.2, 1 Januari 2027.
+Versi 1.3, 1 Januari 2027.

@@ -61,7 +61,7 @@
                 <div class="mt-5" x-show="!pick" @if($selected) x-cloak @endif>
                     <label for="guide-title" class="dk-label">Judul produk</label>
                     <input type="text" id="guide-title" class="w-full dk-input" x-model="title" placeholder="Judul yang akan dipakai">
-                    <p class="dk-hint">Unggah produknya nanti dengan judul yang sama persis, karena slug dibuat dari judul.</p>
+                    <p class="dk-hint">Saat mengunggah produknya nanti, samakan isian <b>Slug Produk</b> dengan slug di bawah.</p>
                 </div>
                 <div class="mt-5">
                     <p class="dk-label">Slug Produk</p>
@@ -128,13 +128,13 @@
                     <div><dt>Pembeli ganti laptop</dt><dd>Pembeli klik <b>Reset Perangkat</b> di Lisensi Saya, lalu mengaktifkan software di laptop barunya.</dd></div>
                     <div><dt>Perpanjangan, pengembalian uang, atau kunci tersebar</dt><dd>Admin yang mengubahnya. Kirim nama pembeli dan produknya lewat menu <a href="{{ route('dashboard.messages') }}">Pesan</a>.</dd></div>
                 @endif
+                <div><dt>Judul atau slug diganti</dt><dd>Link dan software yang memakai slug lama tetap berfungsi.</dd></div>
             </dl>
         </section>
 
         <section class="dk-alert dk-alert-warning">
             <h2 class="font-bold">Jangan dilakukan setelah software beredar</h2>
             <dl class="dk-notes">
-                <div><dt>Mengganti judul produk</dt><dd>Slug dan alamat produknya ikut berubah, sehingga software yang sudah beredar menolak semua kunci.</dd></div>
                 <div><dt>Menghapus produk</dt><dd>Kunci semua pembeli ikut terhapus. {{ $admin ? 'Nonaktifkan saja.' : 'Minta admin menonaktifkannya saja.' }}</dd></div>
             </dl>
         </section>

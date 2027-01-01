@@ -4,10 +4,12 @@ namespace App\Providers;
 
 use App\Models\License;
 use App\Models\Message;
+use App\Models\Product;
 use App\Models\PromoTemplate;
 use App\Models\SoftwareRequest;
 use App\Observers\LicenseObserver;
 use Illuminate\Support\Facades\App;
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\ServiceProvider;
 
@@ -24,6 +26,9 @@ class AppServiceProvider extends ServiceProvider
 
         // Pesan kesalahan formulir (lang/id) dan waktu relatif seperti "2 jam yang lalu".
         App::setLocale('id');
+
+        // Slug lama produk tetap berlaku di semua alamat ber-{slug}: halaman produk, checkout, klaim gratis, API aplikasi.
+        Route::bind('slug', fn (string $slug) => Product::currentSlug($slug));
 
         View::composer(['layouts.dashboard', 'layouts.admin'], function ($view) {
             $user = auth()->user();
