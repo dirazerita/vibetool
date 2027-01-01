@@ -85,7 +85,7 @@
             <h2 class="dk-tile-title">Uji sebelum dijual</h2>
             <div>
                 @if($admin)
-                    <p class="dk-text">Buka <a href="{{ route('admin.licenses') }}" class="underline">Lisensi</a>, lalu klik <b>Kelola</b>. Kalau sudah ada kunci atas nama Anda, pakai kunci itu. Kalau belum ada, beli produknya dengan akun member lain milik Anda, lalu klik <b>Tandai Lunas</b> di <a href="{{ route('admin.orders') }}" class="underline">Pesanan</a>. Masukkan kuncinya ke software dan pastikan:</p>
+                    <p class="dk-text">Buka <a href="{{ route('admin.licenses') }}" class="underline">Lisensi</a>, klik <b>Kelola</b>, lalu <b>Buat Lisensi</b>. Kuncinya langsung berlaku. Masukkan ke software dan pastikan:</p>
                 @else
                     <p class="dk-text">Begitu produk disetujui admin, kunci untuk Anda sendiri muncul di <a href="{{ route('dashboard.licenses') }}" class="underline">Lisensi Saya</a>. Masukkan ke software dan pastikan:</p>
                 @endif
@@ -96,7 +96,7 @@
                     <li>Di PC yang melebihi batas, kunci yang sama ditolak.</li>
                 </ul>
                 @if($admin)
-                    <p class="dk-hint">Kunci atas nama Anda dibuat otomatis untuk produk dari AI Agent. Kalau menguji dengan pembelian, buka akun pembelinya di <a href="{{ route('admin.members') }}" class="underline">Member</a> dan klik <b>Batalkan Lunas</b>. Kunci ujinya terhapus dan pesanan tidak terhitung sebagai penjualan.</p>
+                    <p class="dk-hint">Untuk mencoba kunci yang masa berlakunya habis, klik <b>Ubah</b> di kunci itu, lalu pilih tanggal yang sudah lewat. Selesai menguji, klik <b>Hapus</b>.</p>
                 @else
                     <p class="dk-hint">Kuncinya belum ada padahal produk sudah disetujui? Buka <b>Edit</b> di produk itu, lalu klik <b>Update Produk</b>.</p>
                 @endif
@@ -118,12 +118,12 @@
             <h2 class="dk-tile-title">Setelah terjual</h2>
             <dl class="dk-notes">
                 @if($admin)
-                    <div><dt>Pembeli lama belum punya kunci</dt><dd>Terjadi kalau produknya terjual sebelum bertipe Software. Buka <a href="{{ route('admin.licenses') }}">Lisensi</a>, klik <b>Kelola</b>, lalu <b>Generate Lisensi</b>.</dd></div>
-                    <div><dt>Pembeli ganti laptop</dt><dd>Pembeli bisa klik <b>Reset Perangkat</b> di Lisensi Saya. Anda juga bisa: klik <b>Kelola</b>, lalu angka di kolom Perangkat.</dd></div>
-                    <div><dt>Masa berlaku diperpanjang</dt><dd>Klik <b>Kelola</b>, lalu <b>Masa berlaku</b>.</dd></div>
+                    <div><dt>Menjual di luar website</dt><dd>Buka <a href="{{ route('admin.licenses') }}">Lisensi</a>, klik <b>Kelola</b>, lalu <b>Buat Lisensi</b>. Tentukan jumlah PC dan masa berlakunya, lalu kirim kuncinya ke pembeli. Masa berlakunya dihitung sejak kunci pertama kali dipakai.</dd></div>
+                    <div><dt>Pembeli lama belum punya kunci</dt><dd>Terjadi kalau produknya terjual sebelum bertipe Software. Klik <b>Kelola</b>, lalu <b>Generate Lisensi</b>.</dd></div>
+                    <div><dt>Pembeli ganti laptop</dt><dd>Pembeli website bisa klik <b>Reset Perangkat</b> di Lisensi Saya. Untuk kunci yang Anda buat sendiri, klik <b>Kelola</b>, lalu angka di kolom Perangkat.</dd></div>
+                    <div><dt>Masa berlaku atau jumlah PC satu kunci diganti</dt><dd>Klik <b>Kelola</b>, lalu <b>Ubah</b> di kunci itu.</dd></div>
                     <div><dt>Uang pembeli dikembalikan</dt><dd>Buka pembelinya di Member, lalu klik <b>Batalkan Lunas</b>. Kunci dan komisinya terhapus.</dd></div>
-                    <div><dt>Kunci tersebar ke orang lain</dt><dd>Klik <b>Kelola</b>, lalu <b>Hapus</b> kunci itu. Setelah itu klik <b>Generate Lisensi</b> supaya pembelinya mendapat kunci baru. Masa berlakunya dihitung dari awal.</dd></div>
-                    <div><dt>Angka Tersedia 0</dt><dd>Itu normal. Kunci dibuat saat pesanan lunas, jadi Anda tidak perlu menambah stok.</dd></div>
+                    <div><dt>Kunci tersebar ke orang lain</dt><dd>Klik <b>Kelola</b>, lalu <b>Hapus</b> kunci itu. Pembeli website mendapat kunci baru setelah Anda klik <b>Generate Lisensi</b>, dan masa berlakunya dihitung dari awal. Untuk kunci yang Anda buat sendiri, klik <b>Buat Lisensi</b> lagi.</dd></div>
                 @else
                     <div><dt>Pembeli ganti laptop</dt><dd>Pembeli klik <b>Reset Perangkat</b> di Lisensi Saya, lalu mengaktifkan software di laptop barunya.</dd></div>
                     <div><dt>Perpanjangan, pengembalian uang, atau kunci tersebar</dt><dd>Admin yang mengubahnya. Kirim nama pembeli dan produknya lewat menu <a href="{{ route('dashboard.messages') }}">Pesan</a>.</dd></div>

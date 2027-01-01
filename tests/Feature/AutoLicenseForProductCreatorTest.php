@@ -261,7 +261,7 @@ class AutoLicenseForProductCreatorTest extends TestCase
             ->assertViewHas('availableCount', 0)
             ->assertSee($creator->name)
             ->assertSee('Terpakai')
-            ->assertSee('Masa berlaku');
+            ->assertSee('data-open="edit-modal"', false);
 
         $row = $this->actingAs($admin)->get('/admin/licenses')->assertOk()->viewData('products')->first();
         $this->assertSame([1, 0, 0], [(int) $row->total_licenses, (int) $row->available_licenses, (int) $row->waiting_orders]);

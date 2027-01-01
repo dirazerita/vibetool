@@ -24,7 +24,7 @@ Langkah di dashboard (memilih tipe produk, menguji, melayani pembeli) ada di Pan
 
 | Tipe produk | Cara pembeli mendapat akses | Cara software memeriksa |
 |---|---|---|
-| Software berbayar (`software`) | Setelah pesanannya lunas, kunci lisensi muncul di menu [Lisensi Saya](https://vibetool.id/dashboard/licenses). Kunci tidak dikirim lewat email. | Meminta kunci lisensi, lalu memeriksanya ke `/api/license/validate`. Ini Mode A. |
+| Software berbayar (`software`) | Setelah pesanannya lunas, kunci lisensi muncul di menu [Lisensi Saya](https://vibetool.id/dashboard/licenses). Kunci tidak dikirim lewat email. Admin juga bisa membuat kunci tanpa pesanan (lihat 3.8). | Meminta kunci lisensi, lalu memeriksanya ke `/api/license/validate`. Ini Mode A. |
 | Software gratis (`free`) | Klaim produknya dengan akun VibeTool yang sudah aktif. | Meminta email dan password akun VibeTool, lalu memeriksanya ke `/api/auth/validate-member`. Ini Mode B. |
 
 ---
@@ -149,6 +149,7 @@ Untuk permintaan `form-urlencoded` yang sulit mengirim array, kirim array JSON s
 | Isian | Kegunaan |
 |---|---|
 | `license.user.name` | Nama pemilik. Tampilkan di halaman Tentang atau Pengaturan. |
+| `license.user.id` | ID akun pemilik di VibeTool. `null` kalau kuncinya dibuat admin (lihat 3.8). |
 | `license.expires_at` | Tanggal berakhir. `null` berarti selamanya. |
 | `license.is_lifetime` | `true` kalau lisensinya berlaku selamanya. |
 | `license.matched_slug` | Slug produk milik kunci ini. Kalau software masih mengirim slug lama, isinya slug lama itu. |
@@ -164,7 +165,7 @@ Untuk permintaan `form-urlencoded` yang sulit mengirim array, kirim array JSON s
 | 422 | tidak ada | Isian kosong atau terlalu panjang. Rinciannya ada di `errors`. | Minta pembeli mengisi kuncinya. |
 | 404 | `license_not_found` | Kunci salah, sudah dicabut, atau milik produk lain. | Minta pembeli menyalin ulang kunci dari Lisensi Saya. |
 | 403 | `license_expired` | Masa berlakunya habis. | Beri tautan ke halaman produk untuk membeli lagi. |
-| 403 | `device_limit_exceeded` | Jumlah perangkatnya sudah penuh. | Beri tautan ke Lisensi Saya. Pembeli klik Reset Perangkat, lalu mengaktifkan lagi. |
+| 403 | `device_limit_exceeded` | Jumlah perangkatnya sudah penuh. | Beri tautan ke Lisensi Saya. Pembeli klik Reset Perangkat, lalu mengaktifkan lagi. Kalau `license.user.id` bernilai `null`, cukup tampilkan `message`. |
 
 Contoh `license_not_found`:
 
@@ -202,7 +203,7 @@ Endpoint ini tidak punya batas khusus, tetapi server hosting bisa menahan permin
 
 ### 3.6 Batas perangkat
 
-1. Jumlahnya diatur di halaman edit produk, isian **Jumlah PC per Lisensi**. Admin juga bisa mengubahnya di menu Lisensi, tombol **Kelola**. Bawaannya 1. Perubahannya langsung berlaku untuk semua kunci produk itu, termasuk yang sudah terjual. Menurunkan angkanya tidak melepas perangkat yang sudah tercatat.
+1. Jumlahnya diatur di halaman edit produk, isian **Jumlah PC per Lisensi**. Admin juga bisa mengubahnya di menu Lisensi, tombol **Kelola**. Bawaannya 1. Perubahannya langsung berlaku untuk semua kunci pembeli produk itu, termasuk yang sudah terjual. Satu kunci bisa diberi angka sendiri lewat tombol **Ubah** di halaman yang sama. Menurunkan angkanya tidak melepas perangkat yang sudah tercatat.
 2. Software membuat ID perangkat, lalu mengirimnya sebagai `device_fingerprint` di setiap pemeriksaan.
 3. Perangkat baru dicatat selama jumlahnya belum penuh. Perangkat yang sudah tercatat selalu diterima.
 4. Kalau sudah penuh, perangkat baru ditolak dengan `device_limit_exceeded`.
@@ -238,7 +239,7 @@ Bagian ini opsional, untuk software yang punya server sendiri. VibeTool bisa mem
 | `license.revoked` | Admin menghapus kunci atau klik **Batalkan Lunas** |
 | `license.renewed` | Admin memperpanjang masa berlaku |
 
-Kunci uji milik pembuat produk tidak memicu webhook.
+Kunci uji milik pembuat produk dan kunci yang dibuat admin (lihat 3.8) tidak memicu webhook.
 
 #### 3.7.1 Menyalakan webhook
 
@@ -370,6 +371,14 @@ echo json_encode(['ok' => true]);
 - Jawab `200` segera setelah tanda tangannya cocok, lalu kerjakan hal berat di latar belakang. Jawaban selain `2xx`, atau yang lebih lama dari 10 detik, dicatat gagal.
 - VibeTool tidak mengirim ulang sendiri. Admin melihat setiap kiriman lewat tautan **Riwayat pengiriman** di halaman edit produk, dan bisa klik **Kirim ulang** pada yang gagal.
 - Kiriman ulang memakai `X-Vibetool-Delivery` baru dengan isi yang sama. Kenali kiriman ganda dari gabungan `event`, `license.key`, dan `occurred_at`.
+
+### 3.8 Kunci yang dibuat admin
+
+Admin bisa membuat kunci tanpa pesanan, misalnya untuk pembeli di luar website: buka menu Lisensi, klik **Kelola**, lalu **Buat Lisensi**. API memeriksanya dengan cara yang sama, dengan tiga perbedaan:
+
+- Jumlah perangkat dan masa berlakunya diatur per kunci, tidak mengikuti pengaturan produk.
+- Masa berlakunya dihitung sejak API pertama kali menjawab `"valid": true` untuk kunci itu, bukan sejak kuncinya dibuat.
+- Kuncinya tidak terhubung ke akun member. `license.user.name` berisi nama yang ditulis admin atau "Pemilik lisensi", sedangkan `license.user.id` dan `license.user.email` bernilai `null`. Pemegang kunci tidak punya halaman Lisensi Saya, jadi hanya admin yang bisa melepas perangkatnya.
 
 ---
 
@@ -740,7 +749,7 @@ Software gratis (Mode B):
 ## 8. Tanya jawab
 
 **Bagaimana mendapat kunci asli untuk menguji?**\
-Pembuat produk otomatis mendapat satu kunci untuk produknya sendiri begitu produknya disetujui. Kuncinya ada di Lisensi Saya. Untuk produk yang dibuat admin, lihat dulu di menu Lisensi, tombol **Kelola**: produk dari AI Agent sudah punya kunci atas nama admin itu. Kalau belum ada, beli dengan akun member lain lalu tandai lunas.
+Admin membuatnya di menu Lisensi: klik **Kelola**, lalu **Buat Lisensi**. Member penjual otomatis mendapat satu kunci untuk produknya sendiri begitu produknya disetujui. Kuncinya ada di Lisensi Saya.
 
 **Bagaimana mencabut lisensi pembeli yang uangnya dikembalikan?**\
 Admin klik **Batalkan Lunas** di detail member, atau menghapus kuncinya di menu Lisensi. Sejak itu API menjawab `license_not_found`, dan software terkunci pada pemeriksaan berikutnya.
@@ -768,4 +777,4 @@ Boleh. Nomornya disimpan sebagai angka saja, tanpa tanda `+`.
 
 ---
 
-Versi 1.3, 1 Januari 2027.
+Versi 1.4, 1 Januari 2027.

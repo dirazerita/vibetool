@@ -7,9 +7,7 @@ use App\Models\License;
 use App\Models\Order;
 use App\Models\Product;
 use App\Models\User;
-use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class OrderPaymentService
 {
@@ -303,16 +301,12 @@ class OrderPaymentService
             return;
         }
 
-        $key = $this->generateUniqueLicenseKey($product->id);
-        $duration = $product->license_duration ?? 'lifetime';
-        $expiresAt = $this->calculateExpiresAt($duration);
-
         License::create([
             'product_id' => $product->id,
-            'key' => $key,
+            'key' => License::newKey($product->id),
             'user_id' => $product->created_by,
             'assigned_at' => now(),
-            'expires_at' => $expiresAt,
+            'expires_at' => License::expiryFor($product->license_duration ?? 'lifetime', now()),
         ]);
     }
 
@@ -328,41 +322,17 @@ class OrderPaymentService
             return;
         }
 
-        $key = $this->generateUniqueLicenseKey($product->id);
-
         // Kalau order pakai paket harga, durasi mengikuti paket. Kalau tidak,
         // fallback ke license_duration default produk.
         $duration = $order->package?->duration_type ?? ($product->license_duration ?? 'lifetime');
-        $expiresAt = $this->calculateExpiresAt($duration);
 
         License::create([
             'product_id' => $product->id,
-            'key' => $key,
+            'key' => License::newKey($product->id),
             'order_id' => $order->id,
             'user_id' => $order->user_id,
             'assigned_at' => now(),
-            'expires_at' => $expiresAt,
+            'expires_at' => License::expiryFor($duration, now()),
         ]);
-    }
-
-    private function calculateExpiresAt(string $duration): ?Carbon
-    {
-        return match ($duration) {
-            '1_month' => now()->addMonth(),
-            '6_months' => now()->addMonths(6),
-            '1_year' => now()->addYear(),
-            default => null,
-        };
-    }
-
-    private function generateUniqueLicenseKey(int $productId): string
-    {
-        do {
-            $key = strtoupper(
-                Str::random(4).'-'.Str::random(4).'-'.Str::random(4).'-'.Str::random(4)
-            );
-        } while (License::where('product_id', $productId)->where('key', $key)->exists());
-
-        return $key;
     }
 }

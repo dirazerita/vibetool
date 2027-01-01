@@ -94,7 +94,7 @@ class AppDataController extends Controller
                     'is_expired' => $l->isExpired(),
                     'expires_at' => $l->expires_at?->toIso8601String(),
                     'assigned_at' => $l->assigned_at?->toIso8601String(),
-                    'max_devices' => max(1, (int) ($l->product?->max_devices ?? 1)),
+                    'max_devices' => $l->maxDevices(),
                     'devices' => $l->devices->map(fn ($d) => [
                         'label' => $d->label,
                         'last_seen_at' => $d->last_seen_at?->toIso8601String(),

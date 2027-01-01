@@ -5,7 +5,7 @@
 <div class="dk-head">
     <div>
         <h1>Manajemen Lisensi</h1>
-        <p>Produk bertipe Software / Tool beserta kunci lisensinya. Kunci dibuat otomatis setiap ada pesanan lunas.</p>
+        <p>Produk bertipe Software / Tool beserta kunci lisensinya. Kunci dibuat otomatis setiap ada pesanan lunas. Untuk membuatnya tanpa pesanan, klik Kelola.</p>
     </div>
     <a href="{{ route('admin.licenses.guide') }}" class="dk-btn dk-btn-outline"><x-icon name="book"/>Panduan lisensi</a>
 </div>
@@ -24,8 +24,8 @@
                     <th>Produk</th>
                     <th class="text-right">PC per Lisensi</th>
                     <th class="text-right">Total Lisensi</th>
-                    <th class="text-right">Sudah Diberikan</th>
-                    <th class="text-right">Tersedia</th>
+                    <th class="text-right">Terpakai</th>
+                    <th class="text-right">Belum Dipakai</th>
                     <th class="text-right">Order Lunas</th>
                     <th>Aksi</th>
                 </tr>

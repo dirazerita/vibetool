@@ -28,12 +28,7 @@ class LicenseValidationController extends Controller
 
         $query = License::with(['product:id,title,slug,product_type,max_devices', 'user:id,name,email'])
             ->where('key', $request->input('key'))
-            ->where(function ($q) {
-                // Kunci stok (tanpa pesanan) belum milik siapa pun. Kunci pembuat produk juga tanpa
-                // pesanan, tetapi sah: dipakai untuk menguji software-nya sendiri.
-                $q->whereNotNull('order_id')
-                    ->orWhereHas('product', fn ($p) => $p->whereColumn('products.created_by', 'licenses.user_id'));
-            });
+            ->usable();
 
         if (! empty($slugs)) {
             $query->whereHas('product', function ($q) use ($slugs) {
@@ -86,6 +81,7 @@ class LicenseValidationController extends Controller
             }
 
             $license->setRelation('devices', $license->devices()->orderBy('first_seen_at')->get());
+            $license->markUsed();
 
             return response()->json([
                 'valid' => true,
@@ -95,6 +91,8 @@ class LicenseValidationController extends Controller
                 'max_devices' => $registration['max_devices'],
             ]);
         }
+
+        $license->markUsed();
 
         return response()->json([
             'valid' => true,
@@ -120,7 +118,7 @@ class LicenseValidationController extends Controller
         ?string $ipAddress,
         ?string $userAgent,
     ): array {
-        $maxDevices = max(1, (int) ($license->product?->max_devices ?? 1));
+        $maxDevices = $license->maxDevices();
 
         $existing = LicenseDevice::where('license_id', $license->id)
             ->where('fingerprint', $fingerprint)
@@ -237,7 +235,7 @@ class LicenseValidationController extends Controller
                 'id' => $license->product->id,
                 'title' => $license->product->title,
                 'slug' => $license->product->slug,
-                'max_devices' => max(1, (int) ($license->product->max_devices ?? 1)),
+                'max_devices' => $license->maxDevices(),
             ] : null,
             // Convenience: top-level matched_slug equals license.product.slug. Useful when
             // the caller sent multiple product_slug candidates and wants to know which
@@ -248,7 +246,12 @@ class LicenseValidationController extends Controller
                 'id' => $license->user->id,
                 'name' => $license->user->name,
                 'email' => $license->user->email,
-            ] : null,
+            ] : [
+                // Kunci buatan admin tidak terikat ke akun member, tetapi software tetap menampilkan nama pemiliknya.
+                'id' => null,
+                'name' => $license->owner_name ?? 'Pemilik lisensi',
+                'email' => null,
+            ],
             'assigned_at' => $license->assigned_at?->toIso8601String(),
             'expires_at' => $license->expires_at?->toIso8601String(),
             'is_lifetime' => $license->isLifetime(),

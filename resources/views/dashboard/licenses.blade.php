@@ -34,7 +34,7 @@
                 $name = $product->title ?? 'Produk telah dihapus';
                 $image = $product?->thumbnail ?: $product?->landingPage?->hero_image;
                 $devices = $license->devices;
-                $maxDevices = max(1, (int) ($product->max_devices ?? 1));
+                $maxDevices = $license->maxDevices();
                 $isExternal = (bool) ($product->file_url ?? null);
             @endphp
             <article class="dk-card dk-pad dk-license">

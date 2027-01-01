@@ -27,7 +27,7 @@ Aturan
 2. Setelah aktivasi berhasil, simpan kunci dan waktu pemeriksaannya di folder data pengguna. Saat software dibuka lagi, pakai kunci itu tanpa bertanya.
 3. Periksa ulang kunci ke API satu kali setiap software dibuka, tidak lebih sering. Untuk aplikasi web, satu kali sehari.
 4. Kalau API menolak, tampilkan "message" apa adanya, tutup akses ke fitur lain, dan tampilkan isian kunci lagi.
-   - device_limit_exceeded: tambahkan tautan {{ route('dashboard.licenses') }} dan petunjuk "klik Reset Perangkat, lalu aktifkan lagi di sini".
+   - device_limit_exceeded: kalau license.user.id tidak null, tambahkan tautan {{ route('dashboard.licenses') }} dan petunjuk "klik Reset Perangkat, lalu aktifkan lagi di sini". Kalau null, kuncinya dibuat admin dan hanya admin yang bisa melepas perangkatnya, jadi "message" saja sudah cukup.
    - license_expired: tambahkan tautan {{ url('/p') }}/<span x-text="slug">{{ $slug }}</span> untuk membeli masa berlaku baru.
    - Kalau kunci yang tersimpan ditolak, jangan menghapusnya. Periksa lagi saat software dibuka berikutnya, karena kunci itu bisa berlaku lagi setelah perangkat direset atau lisensinya diperpanjang. Yang dihapus hanya waktu pemeriksaan terakhirnya, supaya software tidak bisa dibuka tanpa internet.
 5. Kalau internet mati, server tidak menjawab dalam 10 detik, atau jawabannya tidak ada di daftar di atas, software tetap terbuka selama pemeriksaan terakhir yang berhasil belum lewat 7 hari dan tanggal berakhirnya belum lewat.

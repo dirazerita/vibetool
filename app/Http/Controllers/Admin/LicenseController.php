@@ -10,6 +10,7 @@ use App\Models\Product;
 use App\Services\OrderPaymentService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class LicenseController extends Controller
 {
@@ -43,10 +44,11 @@ class LicenseController extends Controller
                 $q->orderBy('first_seen_at');
             }])
             ->withCount('devices')
-            ->orderByRaw('order_id IS NULL DESC')
+            ->orderByRaw('assigned_at IS NULL DESC')
             ->orderBy('assigned_at', 'desc')
             ->orderBy('id', 'desc')
             ->paginate(30);
+        $licenses->getCollection()->each->setRelation('product', $product);
 
         $pendingOrders = Order::where('product_id', $product->id)
             ->where('status', 'paid')
@@ -57,91 +59,104 @@ class LicenseController extends Controller
 
         $availableCount = $product->licenses()->available()->count();
 
-        return view('admin.licenses.show', compact('product', 'licenses', 'pendingOrders', 'availableCount'));
+        $durations = License::DURATIONS;
+        $buyerDuration = $product->packages()->where('is_active', true)->exists()
+            ? 'Sesuai paket yang dibeli'
+            : ($durations[$product->license_duration] ?? 'Lifetime');
+
+        return view('admin.licenses.show', compact('product', 'licenses', 'pendingOrders', 'availableCount', 'durations', 'buyerDuration'));
     }
 
+    /** Kuncinya dibuat otomatis, kecuali admin menempel kuncinya sendiri. Langsung bisa dipakai di software. */
     public function store(Request $request, Product $product)
     {
         abort_unless($product->isSoftware(), 404);
 
-        $request->validate([
-            'keys' => 'required|string',
-            'extra_info' => 'nullable|string',
+        $data = $request->validate([
+            'count' => 'required_without:keys|integer|min:1|max:100',
+            'device_limit' => 'required|integer|min:1|max:100',
+            'duration' => ['required', Rule::in(array_keys(License::DURATIONS))],
+            'owner_name' => 'nullable|string|max:100',
+            'keys' => 'nullable|string',
         ]);
 
-        $rawKeys = preg_split('/\r\n|\r|\n/', $request->input('keys'));
-        $keys = array_values(array_unique(array_filter(array_map('trim', $rawKeys))));
-
-        if (empty($keys)) {
-            return back()->withErrors(['keys' => 'Tidak ada kunci lisensi yang valid.'])->withInput();
+        $own = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $data['keys'] ?? '')), 'strlen'));
+        if (array_filter($own, fn ($key) => mb_strlen($key) > 255)) {
+            return back()->withErrors(['keys' => 'Ada baris yang terlalu panjang. Tulis satu kunci per baris.'])->withInput();
         }
 
-        $existing = License::where('product_id', $product->id)
-            ->whereIn('key', $keys)
-            ->pluck('key')
-            ->all();
-        $existingSet = array_flip($existing);
-
-        $created = 0;
-        $skipped = count($existing);
-        $extraInfo = $request->input('extra_info') ?: null;
-
-        DB::transaction(function () use ($product, $keys, $existingSet, $extraInfo, &$created) {
-            foreach ($keys as $key) {
-                if (isset($existingSet[$key])) {
+        $created = DB::transaction(function () use ($product, $own, $data) {
+            $created = [];
+            foreach ($own ?: range(1, $data['count']) as $line) {
+                $key = $own ? $line : License::newKey($product->id);
+                if ($own && $product->licenses()->where('key', $key)->exists()) {
                     continue;
                 }
-                License::create([
-                    'product_id' => $product->id,
+                $created[] = $product->licenses()->create([
                     'key' => $key,
-                    'extra_info' => $extraInfo,
-                ]);
-                $created++;
+                    'owner_name' => $data['owner_name'] ?? null,
+                    'max_devices' => $data['device_limit'],
+                    'duration' => $data['duration'],
+                ])->key;
             }
+
+            return $created;
         });
 
-        $message = "Berhasil menambah {$created} lisensi.";
-        if ($skipped > 0) {
-            $message .= " {$skipped} lisensi dilewati karena duplikat.";
+        if (! $created) {
+            return back()->withErrors(['keys' => 'Semua kunci itu sudah ada di produk ini.'])->withInput();
         }
 
-        return back()->with('success', $message);
+        $page = redirect()->route('admin.licenses.show', $product);
+        if (! $own) {
+            return $page->with('new_keys', $created);
+        }
+        $skipped = count($own) - count($created);
+
+        return $page->with('success', count($created).' lisensi dibuat.'.($skipped ? " {$skipped} kunci dilewati karena sudah ada." : ''));
     }
 
-    /** Jumlah PC (perangkat) yang boleh memakai satu kunci produk ini. */
+    /** Jumlah PC (perangkat) yang boleh memakai satu kunci pembeli. Kunci buatan admin punya angkanya sendiri. */
     public function updateMaxDevices(Request $request, Product $product)
     {
         abort_unless($product->isSoftware(), 404);
 
         $product->update($request->validate(['max_devices' => 'required|integer|min:1|max:100']));
 
-        return back()->with('success', "Satu kunci {$product->title} sekarang bisa dipakai di {$product->max_devices} PC.");
+        return back()->with('success', "Satu kunci pembeli {$product->title} sekarang bisa dipakai di {$product->max_devices} PC.");
     }
 
     public function update(Request $request, License $license)
     {
-        $request->validate([
-            'expires_at' => 'nullable|date',
-            'duration_preset' => 'nullable|in:1_month,6_months,1_year,lifetime,custom',
+        $data = $request->validate([
+            'max_devices' => 'nullable|integer|min:1|max:100',
+            'duration_preset' => ['nullable', Rule::in([...array_keys(License::DURATIONS), 'custom'])],
+            'expires_at' => 'nullable|required_if:duration_preset,custom|date|before:2038-01-01',
+            'owner_name' => 'nullable|string|max:100',
         ]);
 
-        $preset = $request->input('duration_preset');
+        $made = $license->duration !== null; // dibuat admin, bukan dari pesanan
 
-        if ($preset === 'lifetime') {
-            $license->update(['expires_at' => null]);
-        } elseif ($preset === 'custom') {
-            $license->update(['expires_at' => $request->input('expires_at')]);
-        } elseif ($preset) {
-            $baseDate = $license->assigned_at ?? $license->created_at;
-            $expiresAt = match ($preset) {
-                '1_month' => $baseDate->copy()->addMonth(),
-                '6_months' => $baseDate->copy()->addMonths(6),
-                '1_year' => $baseDate->copy()->addYear(),
-            };
-            $license->update(['expires_at' => $expiresAt]);
+        if (isset($data['max_devices'])) {
+            // Kunci pembeli yang angkanya sama dengan produknya tetap mengikuti pengaturan produk.
+            $limit = (int) $data['max_devices'];
+            $license->max_devices = ! $made && $limit === $license->product->max_devices ? null : $limit;
+        }
+        if ($made && array_key_exists('owner_name', $data)) {
+            $license->owner_name = $data['owner_name'];
         }
 
-        return redirect()->route('admin.licenses.show', $license->product_id)->with('success', 'Masa berlaku lisensi berhasil diperbarui.');
+        $preset = $data['duration_preset'] ?? null;
+        if ($preset === 'custom') {
+            $license->expires_at = $data['expires_at'];
+        } elseif ($preset && $license->isWaiting()) {
+            $license->fill(['duration' => $preset, 'expires_at' => null]);
+        } elseif ($preset) {
+            $license->expires_at = License::expiryFor($preset, $license->assigned_at ?? $license->created_at);
+        }
+        $license->save();
+
+        return redirect()->route('admin.licenses.show', $license->product_id)->with('success', 'Lisensi berhasil diperbarui.');
     }
 
     public function destroy(License $license)
