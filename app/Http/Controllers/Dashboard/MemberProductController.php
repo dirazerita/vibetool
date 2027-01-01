@@ -51,6 +51,7 @@ class MemberProductController extends Controller
             'product_type' => 'required|in:digital,software,free',
             'price' => $isFree ? 'nullable|numeric|min:0' : 'required|numeric|min:0',
             'license_duration' => 'nullable|in:1_month,6_months,1_year,lifetime',
+            'max_devices' => 'nullable|integer|min:1|max:100',
             'file' => $isFree ? 'nullable|file|max:102400' : 'nullable|required_without:file_url|file|max:102400',
             'file_url' => $isFree ? 'nullable|url|max:2048' : 'nullable|required_without:file|url|max:2048',
             'thumbnail' => 'nullable|image|max:5120',
@@ -70,6 +71,7 @@ class MemberProductController extends Controller
             'upline_percent_non_owner' => 0,
             'product_type' => $request->product_type,
             'license_duration' => $request->product_type === 'software' ? ($request->input('license_duration') ?? 'lifetime') : 'lifetime',
+            'max_devices' => $request->product_type === 'software' ? (int) ($request->input('max_devices') ?? 1) : 1,
             'file_url' => $request->input('file_url') ?: null,
             'file_path' => null,
             'is_active' => false,
@@ -117,6 +119,7 @@ class MemberProductController extends Controller
             'product_type' => 'required|in:digital,software,free',
             'price' => $isFree ? 'nullable|numeric|min:0' : 'required|numeric|min:0',
             'license_duration' => 'nullable|in:1_month,6_months,1_year,lifetime',
+            'max_devices' => 'nullable|integer|min:1|max:100',
             'file' => 'nullable|file|max:102400',
             'file_url' => 'nullable|url|max:2048',
             'thumbnail' => 'nullable|image|max:5120',
@@ -124,11 +127,13 @@ class MemberProductController extends Controller
 
         $data = [
             'title' => $request->title,
-            'slug' => $this->generateUniqueSlug($request->title, $product->id),
+            // Slug dipakai software untuk mengenali produknya, jadi hanya berubah kalau judulnya diganti.
+            'slug' => $request->title === $product->title ? $product->slug : $this->generateUniqueSlug($request->title, $product->id),
             'description' => $request->description,
             'price' => $isFree ? 0 : $request->price,
             'product_type' => $request->product_type,
             'license_duration' => $request->product_type === 'software' ? ($request->input('license_duration') ?? 'lifetime') : 'lifetime',
+            'max_devices' => $request->product_type === 'software' ? (int) ($request->input('max_devices') ?? $product->max_devices) : 1,
             'file_url' => $request->input('file_url') ?: null,
         ];
 

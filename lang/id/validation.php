@@ -105,7 +105,7 @@ return [
         'key_features' => 'fitur penting',
         'keys' => 'kunci lisensi',
         'license_duration' => 'masa berlaku lisensi',
-        'max_devices' => 'batas perangkat',
+        'max_devices' => 'jumlah PC per lisensi',
         'max_uses' => 'batas pemakaian',
         'members' => 'member',
         'min_purchase' => 'minimal pembelian',

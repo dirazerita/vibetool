@@ -203,7 +203,8 @@ class ProductController extends Controller
 
         $data = [
             'title' => $request->title,
-            'slug' => Str::slug($request->title),
+            // Slug dipakai software untuk mengenali produknya, jadi hanya berubah kalau judulnya diganti.
+            'slug' => $request->title === $product->title ? $product->slug : Str::slug($request->title),
             'description' => $request->description,
             'price' => $isFree ? 0 : $request->price,
             'compare_at_price' => $isFree ? null : ($request->input('compare_at_price') ?: null),

@@ -93,7 +93,7 @@ Body:
 | `device_fingerprint` | disarankan | string, paling banyak 128 karakter | ID perangkat, lihat 3.6. Tanpa isian ini, batas perangkat tidak berlaku. |
 | `device_label` | tidak | string, paling banyak 64 karakter | Nama perangkat yang tampil ke pembeli dan admin. |
 
-Slug adalah bagian terakhir alamat halaman produk. Contohnya, slug dari `https://vibetool.id/p/telegram-blaster-pro` adalah `telegram-blaster-pro`. Tulis slug ini langsung di kode software.
+Slug bisa disalin dari halaman edit produk, isian **Slug Produk**, atau dari Panduan Lisensi. Slug juga menjadi bagian terakhir alamat halaman produk: slug dari `https://vibetool.id/p/telegram-blaster-pro` adalah `telegram-blaster-pro`. Tulis slug ini langsung di kode software.
 
 > Jangan mengganti judul produk setelah software beredar. Slug dibuat dari judul, jadi ikut berubah, dan software yang memakai slug lama akan menolak semua kunci.
 
@@ -204,11 +204,11 @@ Endpoint ini tidak punya batas khusus, tetapi server hosting bisa menahan permin
 
 ### 3.6 Batas perangkat
 
-1. Admin mengatur jumlahnya di halaman edit produk, isian **Batas Device per Lisensi**. Bawaannya 1.
+1. Jumlahnya diatur di halaman edit produk, isian **Jumlah PC per Lisensi**. Admin juga bisa mengubahnya di menu Lisensi, tombol **Kelola**. Bawaannya 1. Perubahannya langsung berlaku untuk semua kunci produk itu, termasuk yang sudah terjual. Menurunkan angkanya tidak melepas perangkat yang sudah tercatat.
 2. Software membuat ID perangkat, lalu mengirimnya sebagai `device_fingerprint` di setiap pemeriksaan.
 3. Perangkat baru dicatat selama jumlahnya belum penuh. Perangkat yang sudah tercatat selalu diterima.
 4. Kalau sudah penuh, perangkat baru ditolak dengan `device_limit_exceeded`.
-5. Pembeli yang ganti perangkat membuka Lisensi Saya, lalu klik **Reset Perangkat**. Admin juga bisa menghapus perangkat di menu Lisensi: klik **Kelola**, lalu angka di kolom Device.
+5. Pembeli yang ganti perangkat membuka Lisensi Saya, lalu klik **Reset Perangkat**. Admin juga bisa menghapus perangkat di menu Lisensi: klik **Kelola**, lalu angka di kolom Perangkat.
 
 #### 3.6.1 Membuat ID perangkat
 
@@ -719,7 +719,7 @@ try {
 
 Semua software:
 
-- Slug di kode sama dengan bagian terakhir alamat halaman produknya.
+- Slug di kode sama dengan **Slug Produk** di halaman edit produknya.
 - Semua permintaan memakai `https://` dan batas waktu 10 detik.
 - Pesan penolakan diambil dari `message`, bukan ditulis sendiri.
 - Software tidak macet dan tidak terkunci saat internet mati (aturan 7 hari di 3.1).
@@ -742,13 +742,13 @@ Software gratis (Mode B):
 ## 8. Tanya jawab
 
 **Bagaimana mendapat kunci asli untuk menguji?**\
-Pembuat produk otomatis mendapat satu kunci untuk produknya sendiri begitu produknya disetujui. Kuncinya ada di Lisensi Saya. Untuk produk yang diunggah admin, beli dengan akun member lain lalu tandai lunas.
+Pembuat produk otomatis mendapat satu kunci untuk produknya sendiri begitu produknya disetujui. Kuncinya ada di Lisensi Saya. Untuk produk yang dibuat admin, lihat dulu di menu Lisensi, tombol **Kelola**: produk dari AI Agent sudah punya kunci atas nama admin itu. Kalau belum ada, beli dengan akun member lain lalu tandai lunas.
 
 **Bagaimana mencabut lisensi pembeli yang uangnya dikembalikan?**\
 Admin klik **Batalkan Lunas** di detail member, atau menghapus kuncinya di menu Lisensi. Sejak itu API menjawab `license_not_found`, dan software terkunci pada pemeriksaan berikutnya.
 
 **Kunci yang benar ditolak dengan `license_not_found`. Kenapa?**\
-Biasanya slug di software tidak sama dengan slug produknya, misalnya karena judul produk pernah diganti. Cocokkan dengan alamat halaman produknya.
+Biasanya slug di software tidak sama dengan slug produknya, misalnya karena judul produk pernah diganti. Cocokkan dengan **Slug Produk** di halaman edit produknya.
 
 **Apakah API butuh API key?**\
 Tidak. Kunci lisensi, atau email dan password member, sudah menjadi buktinya.
@@ -760,7 +760,7 @@ Boleh. Nomornya disimpan sebagai angka saja, tanpa tanda `+`.
 
 ## 9. Untuk AI yang memasang lisensi
 
-1. Tanyakan ke pemilik software: produknya berbayar atau gratis, dan apa slug-nya? Slug ada di alamat halaman produk, `https://vibetool.id/p/{slug}`.
+1. Tanyakan ke pemilik software: produknya berbayar atau gratis, dan apa slug-nya? Slug ada di halaman edit produk, isian **Slug Produk**, atau di alamat halaman produk, `https://vibetool.id/p/{slug}`.
 2. Untuk software berbayar ikuti bagian 3, untuk software gratis ikuti bagian 4.
 3. Pakai contoh kode di bagian 6 sesuai bahasa software-nya, lalu ganti slug-nya.
 4. Kerjakan semua butir di bagian 7.
@@ -770,4 +770,4 @@ Boleh. Nomornya disimpan sebagai angka saja, tanpa tanda `+`.
 
 ---
 
-Versi 1.1, 31 Desember 2026.
+Versi 1.2, 1 Januari 2027.

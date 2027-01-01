@@ -22,6 +22,7 @@
             <thead>
                 <tr>
                     <th>Produk</th>
+                    <th class="text-right">PC per Lisensi</th>
                     <th class="text-right">Total Lisensi</th>
                     <th class="text-right">Sudah Diberikan</th>
                     <th class="text-right">Tersedia</th>
@@ -33,8 +34,9 @@
                 @foreach($products as $product)
                 <tr>
                     <td class="dk-lead">
-                        <div class="dk-cell"><a href="{{ route('admin.licenses.show', $product) }}">{{ $product->title }}</a><small>Rp {{ number_format($product->price, 0, ',', '.') }}</small></div>
+                        <div class="dk-cell"><a href="{{ route('admin.licenses.show', $product) }}">{{ $product->title }}</a><small>Rp {{ number_format($product->price, 0, ',', '.') }}</small><small>Slug: {{ $product->slug }}</small></div>
                     </td>
+                    <td class="text-right">{{ max(1, (int) $product->max_devices) }}</td>
                     <td class="text-right">{{ number_format($product->total_licenses, 0, ',', '.') }}</td>
                     <td class="text-right">{{ number_format($product->total_licenses - $product->available_licenses, 0, ',', '.') }}</td>
                     <td class="text-right">{{ number_format($product->available_licenses, 0, ',', '.') }}</td>

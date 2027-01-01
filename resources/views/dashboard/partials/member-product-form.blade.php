@@ -42,6 +42,8 @@
                 @error('product_type') <p class="dk-err">{{ $message }}</p> @enderror
             </div>
 
+            <div class="dk-field" data-type="software free">@include('shared.product-slug')</div>
+
             <div class="dk-field" id="price-section">
                 <label for="price" class="dk-label">Harga (Rp)</label>
                 <input type="number" name="price" id="price" value="{{ old('price', $product ? (float) $product->price : '') }}" class="w-full dk-input">
@@ -56,6 +58,13 @@
                     @endforeach
                 </select>
                 @error('license_duration') <p class="dk-err">{{ $message }}</p> @enderror
+            </div>
+
+            <div class="dk-field" data-type="software">
+                <label for="max_devices" class="dk-label">Jumlah PC per Lisensi</label>
+                <input type="number" name="max_devices" id="max_devices" min="1" max="100" value="{{ old('max_devices', $product->max_devices ?? 1) }}" class="w-full dk-input">
+                <p class="dk-hint">Berapa PC, laptop, atau HP yang boleh memakai satu kunci. Berlaku untuk semua kunci produk ini, termasuk yang sudah terjual.</p>
+                @error('max_devices') <p class="dk-err">{{ $message }}</p> @enderror
             </div>
         </section>
 
@@ -104,7 +113,7 @@
     const type = document.getElementById('product_type'), price = document.getElementById('price');
     const sync = () => {
         const free = type.value === 'free';
-        document.querySelectorAll('[data-type]').forEach(el => { el.hidden = el.dataset.type !== type.value; });
+        document.querySelectorAll('[data-type]').forEach(el => { el.hidden = !el.dataset.type.split(' ').includes(type.value); });
         document.getElementById('price-section').hidden = free;
         price.required = !free;
         if (free) price.value = '0';

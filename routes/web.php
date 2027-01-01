@@ -254,6 +254,7 @@ Route::middleware('auth')->group(function () {
         Route::get('/licenses/guide', [LicenseGuideController::class, 'admin'])->name('licenses.guide');
         Route::get('/licenses/{product}', [AdminLicenseController::class, 'show'])->name('licenses.show');
         Route::post('/licenses/{product}', [AdminLicenseController::class, 'store'])->name('licenses.store');
+        Route::put('/licenses/{product}/max-devices', [AdminLicenseController::class, 'updateMaxDevices'])->name('licenses.max-devices');
         Route::delete('/licenses/{license}', [AdminLicenseController::class, 'destroy'])->name('licenses.destroy');
         Route::put('/licenses/{license}', [AdminLicenseController::class, 'update'])->name('licenses.update');
         Route::post('/licenses/assign-order/{order}', [AdminLicenseController::class, 'assignOrder'])->name('licenses.assign-order');

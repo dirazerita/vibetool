@@ -50,6 +50,7 @@
                     <p class="dk-hint" data-for="free">Harga otomatis 0 dan tombol "Beli Sekarang" berubah jadi "Dapatkan Gratis". Software divalidasi pakai email dan password akun VibeTool.Id member.</p>
                     @error('product_type') <p class="dk-err">{{ $message }}</p> @enderror
                 </div>
+                <div class="dk-field" data-for="slug">@include('shared.product-slug')</div>
             </section>
 
             <section class="dk-card dk-pad" data-for="paid">
@@ -85,9 +86,9 @@
                     @error('license_duration') <p class="dk-err">{{ $message }}</p> @enderror
                 </div>
                 <div class="dk-field">
-                    <label for="max_devices" class="dk-label">Batas Device per Lisensi</label>
+                    <label for="max_devices" class="dk-label">Jumlah PC per Lisensi</label>
                     <input type="number" name="max_devices" id="max_devices" min="1" max="100" value="{{ old('max_devices', $product->max_devices ?? 1) }}" class="w-full dk-input">
-                    <p class="dk-hint">Isi 1 supaya satu lisensi hanya untuk satu PC. Kalau user ganti laptop, reset device-nya di halaman Lisensi.</p>
+                    <p class="dk-hint">Berapa PC, laptop, atau HP yang boleh memakai satu kunci. Berlaku untuk semua kunci produk ini, termasuk yang sudah terjual.</p>
                     @error('max_devices') <p class="dk-err">{{ $message }}</p> @enderror
                 </div>
             </section>
@@ -192,7 +193,7 @@
     const type = document.getElementById('product_type'), price = document.getElementById('price'), packages = document.getElementById('packages_enabled');
     const sync = () => {
         const free = type.value === 'free', software = type.value === 'software';
-        const show = { free, software, paid: !free, duration: software && !packages.checked };
+        const show = { free, software, slug: free || software, paid: !free, duration: software && !packages.checked };
         document.querySelectorAll('[data-for]').forEach(el => { el.hidden = !show[el.dataset.for]; });
         document.querySelectorAll('[data-paid]').forEach(el => { el.required = !free; });
         if (free) price.value = '0';

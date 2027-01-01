@@ -54,7 +54,8 @@ Tabel `products` punya kolom tambahan `license_duration` (default `lifetime`) ya
    - `6 Bulan` — `expires_at = assigned_at + 6 months`
    - `1 Tahun` — `expires_at = assigned_at + 1 year`
    - `Lifetime` — `expires_at = NULL`
-4. Lengkapi data produk lainnya (harga, komisi, file/URL, dst.) lalu simpan.
+4. Isi **Jumlah PC per Lisensi** (`products.max_devices`, bawaannya 1). Penjual punya isian yang sama di formulir produknya.
+5. Lengkapi data produk lainnya (harga, komisi, file/URL, dst.) lalu simpan.
 
 > Jika `product_type` di-set ke `digital`, kolom `license_duration` akan otomatis disimpan sebagai `lifetime` dan flow lisensi tidak akan dijalankan untuk produk tsb.
 
@@ -72,7 +73,8 @@ Di halaman detail, admin bisa:
 | **Tambah Lisensi (bulk)** | `POST /admin/licenses/{product}` | Paste 1 kunci per baris di textarea. Duplikat (kombinasi `product_id + key` yang sudah ada) dilewati otomatis. Bisa menambahkan `extra_info` (instruksi aktivasi) yang akan ikut tersimpan ke semua kunci di batch tsb. Kunci ini hanya tersimpan sebagai stok: tidak dibagikan ke pembeli dan ditolak API. |
 | **Generate Lisensi untuk Order** | `POST /admin/licenses/assign-order/{order}` | Generate kunci unik otomatis dan dialokasikan langsung ke order paid yang belum punya lisensi. Masa berlakunya sama dengan alokasi otomatis (bagian 4), dihitung dari saat tombolnya diklik. |
 | **Edit Masa Berlaku** | `PUT /admin/licenses/{license}` | Ubah `expires_at` per lisensi. Mendukung preset (`1_month`, `6_months`, `1_year`, `lifetime`) atau `custom` dengan datetime manual. |
-| **Reset Device** | `POST /admin/licenses/{license}/reset-devices` | Lepas semua perangkat dari kunci itu. Satu perangkat saja: `DELETE /admin/licenses/{license}/devices/{device}`. |
+| **Jumlah PC per Lisensi** | `PUT /admin/licenses/{product}/max-devices` | Ubah `products.max_devices`. Berlaku untuk semua kunci produk itu, dan tidak melepas perangkat yang sudah tercatat. |
+| **Lepas Perangkat** | `POST /admin/licenses/{license}/reset-devices` | Lepas semua perangkat dari kunci itu. Satu perangkat saja: `DELETE /admin/licenses/{license}/devices/{device}`. |
 | **Hapus Lisensi** | `DELETE /admin/licenses/{license}` | Hapus permanen. |
 
 > Catatan: Format kunci yang di-generate otomatis adalah `XXXX-XXXX-XXXX-XXXX` (huruf kapital, alfanumerik). Lihat `OrderPaymentService::generateUniqueLicenseKey()`. Sistem retry sampai mendapat kombinasi unik untuk `product_id` tsb.
@@ -255,6 +257,7 @@ Helper di model `App\Models\License`:
 | POST | `/admin/licenses/{product}` | Tambah lisensi bulk (paste keys) |
 | POST | `/admin/licenses/assign-order/{order}` | Generate & alokasikan lisensi ke order paid |
 | PUT | `/admin/licenses/{license}` | Update masa berlaku lisensi |
+| PUT | `/admin/licenses/{product}/max-devices` | Ubah jumlah PC per lisensi |
 | DELETE | `/admin/licenses/{license}` | Hapus lisensi |
 | POST | `/admin/licenses/{license}/reset-devices` | Lepas semua perangkat dari satu lisensi |
 | DELETE | `/admin/licenses/{license}/devices/{device}` | Lepas satu perangkat |

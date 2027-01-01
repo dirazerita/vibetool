@@ -123,6 +123,12 @@ document.addEventListener('submit', function (e) {
     if (e.target.dataset.confirm && !window.confirm(e.target.dataset.confirm)) e.preventDefault();
 });
 
+/* Slug dari judul produk, sama dengan Str::slug di server. Dipakai formulir produk dan panduan lisensi. */
+function slugFromTitle(title) {
+    return title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[\u2010-\u2015_]+/g, '-').replace(/@/g, '-at-').toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, '').replace(/[\s-]+/g, '-').replace(/^-|-$/g, '');
+}
+
 /* Tombol salin: <button data-copy="teks"><span>Salin</span></button>, atau data-copy-from="id elemen yang teksnya disalin". */
 document.addEventListener('click', function (e) {
     var btn = e.target.closest('[data-copy], [data-copy-from]');

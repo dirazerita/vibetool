@@ -25,6 +25,28 @@
     <div class="dk-stat-card"><p class="dk-stat-label">Tersedia</p><p class="dk-stat-value">{{ number_format($availableCount, 0, ',', '.') }}</p></div>
 </div>
 
+<section class="dk-card dk-pad mb-4">
+    <div class="dk-grid-2">
+        <div>
+            <p class="dk-label">Slug Produk</p>
+            <div class="dk-copy">
+                <code class="dk-key">{{ $product->slug }}</code>
+                <button type="button" class="dk-btn dk-btn-outline" data-copy="{{ $product->slug }}"><x-icon name="copy"/><span>Salin</span></button>
+            </div>
+            <p class="dk-hint">Kode yang ditulis di software untuk mengenali produk ini. Cara memakainya ada di <a href="{{ route('admin.licenses.guide', ['produk' => $product->slug]) }}" class="underline">panduan lisensi</a>.</p>
+        </div>
+        <form method="POST" action="{{ route('admin.licenses.max-devices', $product) }}">
+            @csrf @method('PUT')
+            <label for="max_devices" class="dk-label">Jumlah PC per Lisensi</label>
+            <div class="flex items-center gap-2">
+                <input type="number" name="max_devices" id="max_devices" min="1" max="100" value="{{ old('max_devices', $maxDevices) }}" class="flex-1 min-w-0 dk-input" required>
+                <button type="submit" class="dk-btn dk-btn-primary">Simpan</button>
+            </div>
+            <p class="dk-hint">Berapa PC, laptop, atau HP yang boleh memakai satu kunci. Berlaku untuk semua kunci produk ini, termasuk yang sudah terjual. Batas ini bekerja kalau software mengirim ID perangkat, seperti di instruksi panduan.</p>
+        </form>
+    </div>
+</section>
+
 <div class="dk-split mb-4">
     <section class="dk-card dk-pad">
         <h2 class="dk-tile-title">Tambah Lisensi <span class="dk-optional">(opsional)</span></h2>
@@ -76,7 +98,7 @@
                 <th>Status</th>
                 <th>Member</th>
                 <th>Masa Berlaku</th>
-                <th>Device</th>
+                <th>Perangkat</th>
                 <th>Aksi</th>
             </tr>
         </thead>
@@ -181,27 +203,27 @@
     @continue(! $license->isAssigned() || ! $license->devices_count)
     <div class="vt-modal" id="devices-{{ $license->id }}" role="dialog" aria-modal="true" aria-labelledby="devices-title-{{ $license->id }}" hidden>
         <div class="dk-card dk-pad vt-modal-box">
-            <h2 class="dk-tile-title" id="devices-title-{{ $license->id }}">Device terdaftar</h2>
+            <h2 class="dk-tile-title" id="devices-title-{{ $license->id }}">Perangkat terdaftar</h2>
             <p class="dk-hint mb-4" style="overflow-wrap: anywhere">{{ $license->key }}</p>
             <div class="dk-pick-list">
                 @foreach($license->devices as $device)
                     <div class="dk-inset p-4">
-                        <p class="dk-sub mt-0">{{ $device->label ?: 'Device tanpa label' }}</p>
+                        <p class="dk-sub mt-0">{{ $device->label ?: 'Perangkat tanpa nama' }}</p>
                         <p class="dk-hint mt-1" style="overflow-wrap: anywhere">
                             {{ Str::limit($device->fingerprint, 60) }}<br>
                             Terakhir aktif {{ $device->last_seen_at?->format('d M Y H:i') ?? '-' }}, terdaftar {{ $device->first_seen_at?->format('d M Y H:i') ?? '-' }}{{ $device->ip_address ? ', IP ' . $device->ip_address : '' }}
                         </p>
-                        <form method="POST" action="{{ route('admin.licenses.devices.destroy', [$license, $device]) }}" class="mt-3" data-confirm="Hapus device ini? Lisensi tetap aktif, hanya device ini yang dilepas.">
+                        <form method="POST" action="{{ route('admin.licenses.devices.destroy', [$license, $device]) }}" class="mt-3" data-confirm="Lepas perangkat ini? Lisensi tetap aktif, hanya perangkat ini yang dilepas.">
                             @csrf @method('DELETE')
-                            <button type="submit" class="dk-act dk-act--white dk-act--red">Hapus device</button>
+                            <button type="submit" class="dk-act dk-act--white dk-act--red">Lepas perangkat</button>
                         </form>
                     </div>
                 @endforeach
             </div>
             <div class="flex flex-wrap justify-end gap-2 mt-6">
-                <form method="POST" action="{{ route('admin.licenses.reset-devices', $license) }}" data-confirm="Lepas semua device dari lisensi {{ $license->key }}? User harus aktivasi ulang.">
+                <form method="POST" action="{{ route('admin.licenses.reset-devices', $license) }}" data-confirm="Lepas semua perangkat dari lisensi {{ $license->key }}? Pembeli harus mengaktifkan ulang.">
                     @csrf
-                    <button type="submit" class="dk-btn dk-btn-warning">Reset semua device</button>
+                    <button type="submit" class="dk-btn dk-btn-warning">Lepas semua perangkat</button>
                 </form>
                 <button type="button" class="dk-btn dk-btn-outline" data-close>Tutup</button>
             </div>

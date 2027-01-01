@@ -30,12 +30,12 @@
                         <li>Buka <a href="{{ route('admin.products.index') }}">Produk</a>, lalu klik <b>Tambah Produk</b> atau <b>Edit</b>. Untuk produk baru, kerjakan langkah 2 dulu supaya software yang diunggah sudah memeriksa kunci.</li>
                         <li>Di <b>Tipe Produk</b>, pilih <b>Software / Tool (dengan lisensi)</b>.</li>
                         <li>Tentukan <b>Masa Berlaku Lisensi</b>. Kalau harganya berbeda untuk tiap durasi, centang <b>Paket harga per durasi lisensi</b>.</li>
-                        <li>Isi <b>Batas Device per Lisensi</b>: berapa perangkat yang boleh memakai satu kunci.</li>
+                        <li>Isi <b>Jumlah PC per Lisensi</b>: berapa PC, laptop, atau HP yang boleh memakai satu kunci. Bisa juga diubah di <a href="{{ route('admin.licenses') }}">Lisensi</a>, tombol <b>Kelola</b>.</li>
                     @else
                         <li>Buka <a href="{{ route('dashboard.member-products') }}">Produk Saya</a>, lalu klik <b>Upload Produk Baru</b> atau <b>Edit</b>. Untuk produk baru, kerjakan langkah 2 dulu supaya software yang diunggah sudah memeriksa kunci.</li>
                         <li>Di <b>Tipe Produk</b>, pilih <b>Software / Tool (dengan lisensi)</b>.</li>
                         <li>Tentukan <b>Masa Berlaku Lisensi</b>.</li>
-                        <li>Satu kunci berlaku untuk 1 perangkat. Kalau perlu lebih, minta admin mengubahnya.</li>
+                        <li>Isi <b>Jumlah PC per Lisensi</b>: berapa PC, laptop, atau HP yang boleh memakai satu kunci.</li>
                     @endif
                 </ul>
                 <p class="dk-hint">Produk Gratis tidak memakai kunci. Software-nya memeriksa email dan password akun VibeTool, caranya ada di <a href="{{ route('docs.license') }}#4-mode-b-software-gratis" target="_blank" class="underline">dokumen teknis bagian 4</a>.</p>
@@ -63,6 +63,14 @@
                     <input type="text" id="guide-title" class="w-full dk-input" x-model="title" placeholder="Judul yang akan dipakai">
                     <p class="dk-hint">Unggah produknya nanti dengan judul yang sama persis, karena slug dibuat dari judul.</p>
                 </div>
+                <div class="mt-5">
+                    <p class="dk-label">Slug Produk</p>
+                    <div class="dk-copy">
+                        <code class="dk-key" id="guide-slug" x-text="slug">{{ $selected['slug'] ?? 'slug-produk-anda' }}</code>
+                        <button type="button" class="dk-btn dk-btn-outline" data-copy-from="guide-slug"><x-icon name="copy"/><span>Salin</span></button>
+                    </div>
+                    <p class="dk-hint">Kode yang ditulis di software untuk mengenali produk ini. Sudah tertulis di instruksi di bawah.</p>
+                </div>
                 <div class="dk-row-between mt-5 mb-2">
                     <p class="dk-label">Instruksi untuk AI</p>
                     <button type="button" class="dk-btn dk-btn-primary" data-copy-from="license-prompt"><x-icon name="copy"/><span>Salin instruksi</span></button>
@@ -77,7 +85,7 @@
             <h2 class="dk-tile-title">Uji sebelum dijual</h2>
             <div>
                 @if($admin)
-                    <p class="dk-text">Beli produknya dengan akun member lain milik Anda, lalu klik <b>Tandai Lunas</b> di <a href="{{ route('admin.orders') }}" class="underline">Pesanan</a>. Kuncinya muncul di menu Lisensi Saya akun itu. Masukkan ke software dan pastikan:</p>
+                    <p class="dk-text">Buka <a href="{{ route('admin.licenses') }}" class="underline">Lisensi</a>, lalu klik <b>Kelola</b>. Kalau sudah ada kunci atas nama Anda, pakai kunci itu. Kalau belum ada, beli produknya dengan akun member lain milik Anda, lalu klik <b>Tandai Lunas</b> di <a href="{{ route('admin.orders') }}" class="underline">Pesanan</a>. Masukkan kuncinya ke software dan pastikan:</p>
                 @else
                     <p class="dk-text">Begitu produk disetujui admin, kunci untuk Anda sendiri muncul di <a href="{{ route('dashboard.licenses') }}" class="underline">Lisensi Saya</a>. Masukkan ke software dan pastikan:</p>
                 @endif
@@ -85,10 +93,10 @@
                     <li>Kunci yang benar membuka software.</li>
                     <li>Kunci asal, misalnya <code>COBA-0000-0000-0000</code>, ditolak.</li>
                     <li>Setelah ditutup dan dibuka lagi, software tidak menanyakan kunci.</li>
-                    <li>Di perangkat yang melebihi batas, kunci yang sama ditolak.</li>
+                    <li>Di PC yang melebihi batas, kunci yang sama ditolak.</li>
                 </ul>
                 @if($admin)
-                    <p class="dk-hint">Selesai menguji, buka akun itu di <a href="{{ route('admin.members') }}" class="underline">Member</a> dan klik <b>Batalkan Lunas</b>. Kunci ujinya terhapus dan pesanan tidak terhitung sebagai penjualan.</p>
+                    <p class="dk-hint">Kunci atas nama Anda dibuat otomatis untuk produk dari AI Agent. Kalau menguji dengan pembelian, buka akun pembelinya di <a href="{{ route('admin.members') }}" class="underline">Member</a> dan klik <b>Batalkan Lunas</b>. Kunci ujinya terhapus dan pesanan tidak terhitung sebagai penjualan.</p>
                 @else
                     <p class="dk-hint">Kuncinya belum ada padahal produk sudah disetujui? Buka <b>Edit</b> di produk itu, lalu klik <b>Update Produk</b>.</p>
                 @endif
@@ -111,7 +119,7 @@
             <dl class="dk-notes">
                 @if($admin)
                     <div><dt>Pembeli lama belum punya kunci</dt><dd>Terjadi kalau produknya terjual sebelum bertipe Software. Buka <a href="{{ route('admin.licenses') }}">Lisensi</a>, klik <b>Kelola</b>, lalu <b>Generate Lisensi</b>.</dd></div>
-                    <div><dt>Pembeli ganti laptop</dt><dd>Pembeli bisa klik <b>Reset Perangkat</b> di Lisensi Saya. Anda juga bisa: klik <b>Kelola</b>, lalu angka di kolom Device.</dd></div>
+                    <div><dt>Pembeli ganti laptop</dt><dd>Pembeli bisa klik <b>Reset Perangkat</b> di Lisensi Saya. Anda juga bisa: klik <b>Kelola</b>, lalu angka di kolom Perangkat.</dd></div>
                     <div><dt>Masa berlaku diperpanjang</dt><dd>Klik <b>Kelola</b>, lalu <b>Masa berlaku</b>.</dd></div>
                     <div><dt>Uang pembeli dikembalikan</dt><dd>Buka pembelinya di Member, lalu klik <b>Batalkan Lunas</b>. Kunci dan komisinya terhapus.</dd></div>
                     <div><dt>Kunci tersebar ke orang lain</dt><dd>Klik <b>Kelola</b>, lalu <b>Hapus</b> kunci itu. Setelah itu klik <b>Generate Lisensi</b> supaya pembelinya mendapat kunci baru. Masa berlakunya dihitung dari awal.</dd></div>
@@ -126,7 +134,7 @@
         <section class="dk-alert dk-alert-warning">
             <h2 class="font-bold">Jangan dilakukan setelah software beredar</h2>
             <dl class="dk-notes">
-                <div><dt>Mengganti judul produk</dt><dd>Alamat produknya ikut berubah, sehingga software yang sudah beredar menolak semua kunci.</dd></div>
+                <div><dt>Mengganti judul produk</dt><dd>Slug dan alamat produknya ikut berubah, sehingga software yang sudah beredar menolak semua kunci.</dd></div>
                 <div><dt>Menghapus produk</dt><dd>Kunci semua pembeli ikut terhapus. {{ $admin ? 'Nonaktifkan saja.' : 'Minta admin menonaktifkannya saja.' }}</dd></div>
             </dl>
         </section>
@@ -140,11 +148,7 @@ function licensePrompt() {
         pick: @js($selected['slug'] ?? ''),
         title: '',
         get name() { return this.pick ? this.products.find(p => p.slug === this.pick).title : (this.title.trim() || 'Judul produk Anda'); },
-        // Sama dengan cara situs membuat alamat produk dari judulnya (Str::slug).
-        get slug() {
-            return this.pick || this.title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/_+/g, '-').replace(/@/g, '-at-')
-                .replace(/[^a-z0-9\s-]/g, '').replace(/[\s-]+/g, '-').replace(/^-|-$/g, '') || 'slug-produk-anda';
-        },
+        get slug() { return this.pick || slugFromTitle(this.title) || 'slug-produk-anda'; },
     };
 }
 </script>

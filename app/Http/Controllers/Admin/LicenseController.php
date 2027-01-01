@@ -108,6 +108,16 @@ class LicenseController extends Controller
         return back()->with('success', $message);
     }
 
+    /** Jumlah PC (perangkat) yang boleh memakai satu kunci produk ini. */
+    public function updateMaxDevices(Request $request, Product $product)
+    {
+        abort_unless($product->isSoftware(), 404);
+
+        $product->update($request->validate(['max_devices' => 'required|integer|min:1|max:100']));
+
+        return back()->with('success', "Satu kunci {$product->title} sekarang bisa dipakai di {$product->max_devices} PC.");
+    }
+
     public function update(Request $request, License $license)
     {
         $request->validate([
@@ -148,7 +158,7 @@ class LicenseController extends Controller
 
         return redirect()
             ->route('admin.licenses.show', $license->product_id)
-            ->with('success', "Berhasil reset {$deleted} device untuk lisensi {$license->key}.");
+            ->with('success', "{$deleted} perangkat dilepas dari lisensi {$license->key}.");
     }
 
     public function deleteDevice(License $license, LicenseDevice $device)
@@ -158,7 +168,7 @@ class LicenseController extends Controller
 
         return redirect()
             ->route('admin.licenses.show', $license->product_id)
-            ->with('success', "Device dihapus dari lisensi {$license->key}.");
+            ->with('success', "Perangkat dilepas dari lisensi {$license->key}.");
     }
 
     public function assignOrder(Order $order, OrderPaymentService $service)

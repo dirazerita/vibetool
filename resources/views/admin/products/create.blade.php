@@ -81,6 +81,8 @@ function aiAgent() {
                     document.getElementById('description').value = analysis.description;
                     document.getElementById('product_type').value = analysis.product_type;
                     document.getElementById('price').value = analysis.price_suggestion;
+                    document.getElementById('title').dispatchEvent(new Event('input'));
+                    document.getElementById('product_type').dispatchEvent(new Event('change'));
                 } catch (e) { /* form manual opsional */ }
 
                 this.steps[1].state = 'run';
